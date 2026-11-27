@@ -6,6 +6,7 @@ use std::sync::atomic::{AtomicBool, AtomicU8, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError};
 use std::time::Duration;
 
+use beni::debug::DebugInspector;
 use beni::{
     Class as _, Error, FromValue, Gem, IntoValue, Module as _, Mrb, Qtrue, RClass, ReprValue,
     Symbol, TryConvert, Value, value::Opaque,
@@ -505,21 +506,16 @@ pub fn file_by_constant(mrb: &Mrb, names: &[String]) -> Option<String> {
 }
 
 /// The frames the Ruby running in the realm `mrb` was called through, most
-/// recent first, as an exception raised here would carry them. With the
-/// debugger, they are read off the frame stack; without it, Ruby's `caller`
-/// answers them.
+/// recent first, as an exception raised here would carry them, read off the
+/// frame stack without running Ruby.
 pub fn collect_backtrace(mrb: &Mrb) -> Vec<Location> {
-    #[cfg(mrb_debug_hook)]
-    return filter_locations(mrb, debugger::read_frames(mrb));
-    #[cfg(not(mrb_debug_hook))]
-    filter_frames(mrb, &read_caller(mrb))
+    filter_locations(mrb, read_frames(mrb))
 }
 
 /// The frames of the project's Ruby this thread runs in the game's realm,
 /// most recent first, none outside it. It runs no Ruby, so it answers what
 /// Godot asks of the language as it prints; what the extension's own Ruby
 /// reports is placed already, so its frames are left out.
-#[cfg(mrb_debug_hook)]
 pub fn collect_running_backtrace() -> Vec<Location> {
     if !is_inside() {
         return Vec::new();
@@ -536,19 +532,32 @@ pub fn collect_running_backtrace() -> Vec<Location> {
     frames
 }
 
-// The frames Ruby's `caller` names in `mrb`, as mruby writes them.
-#[cfg(not(mrb_debug_hook))]
-fn read_caller(mrb: &Mrb) -> Vec<String> {
-    mrb.class_object()
-        .funcall(mrb, c"caller", ())
-        .and_then(|lines| beni::RArray::try_convert(lines, mrb))
-        .map(|lines| {
-            lines
-                .entries(mrb)
-                .filter_map(|line| String::try_convert(line, mrb).ok())
-                .collect()
-        })
-        .unwrap_or_default()
+// The frames of the running fiber in `mrb` that stand at a line, nearest
+// first, each in the method it runs.
+fn read_frames(mrb: &Mrb) -> Vec<Location> {
+    let mut frames = Vec::new();
+    mrb.debug_inspector_open(|inspector| {
+        let count = inspector.frame_depth(0).map_or(0, |depth| depth + 1);
+        frames = (0..count)
+            .filter_map(|index| {
+                let mut frame = locate_frame(inspector, index)?;
+                if let Some(id) = inspector.frame_method_id(index) {
+                    frame.function = id.name(mrb).unwrap_or_default();
+                }
+                Some(frame)
+            })
+            .collect();
+    })
+    .ok();
+    frames
+}
+
+// Where the frame `index` stands, in no method it names; nothing for a frame
+// running Rust or C code, or code that carries no line numbers.
+fn locate_frame(inspector: DebugInspector<'_>, index: usize) -> Option<Location> {
+    let file = inspector.frame_path(index)?;
+    let line = inspector.frame_lineno(index)?;
+    Some(Location::new(file.into_owned(), line.get() as u32))
 }
 
 /// Lets go of the object `key` holds at the realm's next entry or frame,

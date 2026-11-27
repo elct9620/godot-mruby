@@ -108,5 +108,17 @@ How what mruby has to say about a Ruby file reaches Godot: through the log, at t
 | Step | Statement |
 | --- | --- |
 | Given | a node script whose callback calls a method that asks the engine for a node it does not have |
-| When | the scene runs in the editor |
+| When | the scene runs |
 | Then | the log follows the engine's error with its Ruby backtrace, most recent call first, each frame at its method, file and line |
+
+## `RR-012` A release export reports Ruby backtraces as the editor does
+
+| Attribute | Value |
+| --- | --- |
+| relates | `RR-009`, `RR-010`, `RR-011` |
+
+| Step | Statement |
+| --- | --- |
+| Given | the node scripts of `RR-009`, `RR-010` and `RR-011`, exported for the release template, whose mruby has no debug hook |
+| When | the game runs |
+| Then | each error and warning carries the same Ruby backtrace as in the editor |

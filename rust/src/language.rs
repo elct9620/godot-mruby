@@ -85,11 +85,10 @@ pub fn language() -> Option<Gd<RubyLanguage>> {
     LANGUAGE.lock().unwrap().map(Gd::from_instance_id)
 }
 
-// The stack this thread is reporting, nearest first. With the debugger, an
-// error the engine reports inside a Ruby call reports the frames Ruby runs.
+// The stack this thread is reporting, nearest first. An error the engine
+// reports inside a Ruby call reports the frames Ruby runs.
 fn reported_stack() -> Vec<Location> {
     let backtrace = log::current_backtrace();
-    #[cfg(mrb_debug_hook)]
     if backtrace.is_empty() {
         return crate::realm::collect_running_backtrace();
     }

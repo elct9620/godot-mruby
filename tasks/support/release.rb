@@ -7,6 +7,7 @@ require_relative "debugger"
 require_relative "declarations"
 require_relative "engine_classes"
 require_relative "export"
+require_relative "report"
 require_relative "values"
 
 module Godot
@@ -25,7 +26,7 @@ module Godot
     GAME = "game"
     # The scenes quit as they finish; this only stops one that never does.
     FRAMES = "60"
-    CHECKS = [Declarations, EngineClasses, Export, Values, Debugger].freeze
+    CHECKS = [Declarations, EngineClasses, Export, Report, Values, Debugger].freeze
     DEBUG_CHECKS = [Debugger].freeze
 
     module_function

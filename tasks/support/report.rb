@@ -3,7 +3,8 @@
 module Godot
   # Runs the integration-test project's scene whose Ruby warns, fails to
   # parse, raises, pushes errors and meets the engine's, and reads where each
-  # is reported. Part of Godot.verify!.
+  # is reported, in the editor and on the release export template. Part of
+  # Godot.verify! and Godot::Release.verify!.
   module Report
     SCENE = "res://integration/report/report.tscn"
     # What mruby says about the report scene's files, each as the line Godot
@@ -40,7 +41,16 @@ module Godot
     # and for the backtraces of the exception and of what Ruby pushed.
     # @behavior RR-001 RR-002 RR-003 RR-004 RR-006 RR-009 RR-010 RR-011
     def verify!(project)
-      output, status = Godot.run_scene(project, SCENE, "--quit-after", "3")
+      verify_reports!(*Godot.run_scene(project, SCENE, "--quit-after", "3"))
+    end
+
+    # As verify!, on the release build, whose mruby has no debug hook.
+    # @behavior RR-012
+    def verify_release!(dir)
+      verify_reports!(*Release.play(dir, SCENE))
+    end
+
+    def verify_reports!(output, status)
       lines = output.lines.map(&:strip)
       missing = REPORTS.reject { |report, location| reported?(lines, report, location) }
       missing.merge!(find_missing_pushes(lines))
