@@ -10,10 +10,7 @@ crate-type = ["cdylib"]
 default = ["editor"]
 # What only the editor binary reaches: the editor's tools and the test runner.
 # Export templates load a library built without it.
-editor = ["dep:ruby-prism-sys", "debugger"]
-# Stopping Ruby at the debugger's breakpoints and steps, which links an mruby
-# built with its debug hook; the debug export template's library has it too.
-debugger = []
+editor = ["dep:ruby-prism-sys"]
 
 [dependencies]
 # experimental-threads: Godot calls a script language, its scripts and their
@@ -29,6 +26,10 @@ godot = { version = "0.5.5", features = ["api-4-6", "experimental-threads"] }
 # Links the mruby archive the beni gem builds; the gem and the crate release
 # in lockstep, so their versions move together.
 beni = "0.27.0"
+# Tells the build whether the mruby archive carries its debug hook, which
+# the debugger stops at; it moves with beni, and the extension calls no C API
+# through it.
+beni-sys = "0.27.0"
 ruby-prism = "1.9.0"
 # The tokens Prism lexes, which only its C API hands out; it moves with
 # ruby-prism, whose own parser it is.

@@ -89,7 +89,7 @@ pub fn language() -> Option<Gd<RubyLanguage>> {
 // error the engine reports inside a Ruby call reports the frames Ruby runs.
 fn reported_stack() -> Vec<Location> {
     let backtrace = log::current_backtrace();
-    #[cfg(feature = "debugger")]
+    #[cfg(mrb_debug_hook)]
     if backtrace.is_empty() {
         return crate::realm::collect_running_backtrace();
     }
@@ -258,9 +258,9 @@ impl IScriptLanguageExtension for RubyLanguage {
     fn thread_exit(&mut self) {}
 
     fn debug_get_error(&self) -> GString {
-        #[cfg(feature = "debugger")]
+        #[cfg(mrb_debug_hook)]
         return crate::debugger::stop_reason();
-        #[cfg(not(feature = "debugger"))]
+        #[cfg(not(mrb_debug_hook))]
         GString::new()
     }
 

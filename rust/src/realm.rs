@@ -16,7 +16,7 @@ use smallvec::SmallVec;
 use crate::compiler;
 use crate::snapshot::{self, Heading, MethodCalls, Property, Rpc, Signal, Snapshot};
 
-#[cfg(feature = "debugger")]
+#[cfg(mrb_debug_hook)]
 mod debugger;
 mod executor;
 mod extensions;
@@ -27,7 +27,7 @@ mod print;
 mod reentrant_lock;
 mod registry;
 
-#[cfg(feature = "debugger")]
+#[cfg(mrb_debug_hook)]
 pub use debugger::Debugger;
 use executor::Declaration;
 use extensions::ExtensionData;
@@ -509,9 +509,9 @@ pub fn file_by_constant(mrb: &Mrb, names: &[String]) -> Option<String> {
 /// debugger, they are read off the frame stack; without it, Ruby's `caller`
 /// answers them.
 pub fn collect_backtrace(mrb: &Mrb) -> Vec<Location> {
-    #[cfg(feature = "debugger")]
+    #[cfg(mrb_debug_hook)]
     return filter_locations(mrb, debugger::read_frames(mrb));
-    #[cfg(not(feature = "debugger"))]
+    #[cfg(not(mrb_debug_hook))]
     filter_frames(mrb, &read_caller(mrb))
 }
 
@@ -519,7 +519,7 @@ pub fn collect_backtrace(mrb: &Mrb) -> Vec<Location> {
 /// most recent first, none outside it. It runs no Ruby, so it answers what
 /// Godot asks of the language as it prints; what the extension's own Ruby
 /// reports is placed already, so its frames are left out.
-#[cfg(feature = "debugger")]
+#[cfg(mrb_debug_hook)]
 pub fn collect_running_backtrace() -> Vec<Location> {
     if !is_inside() {
         return Vec::new();
@@ -537,7 +537,7 @@ pub fn collect_running_backtrace() -> Vec<Location> {
 }
 
 // The frames Ruby's `caller` names in `mrb`, as mruby writes them.
-#[cfg(not(feature = "debugger"))]
+#[cfg(not(mrb_debug_hook))]
 fn read_caller(mrb: &Mrb) -> Vec<String> {
     mrb.class_object()
         .funcall(mrb, c"caller", ())

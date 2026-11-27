@@ -218,6 +218,7 @@ name = "godot-mruby"
 version = "0.1.0"
 dependencies = [
  "beni",
+ "beni-sys",
  "gdextension-api",
  "godot",
  "godot-cell",

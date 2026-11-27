@@ -1,13 +1,17 @@
 use godot::init::InitStage;
 use godot::prelude::*;
 
+// The editor's runs always stop at the debugger's breakpoints.
+#[cfg(all(feature = "editor", not(mrb_debug_hook)))]
+compile_error!("the editor's library links an mruby built with its debug hook");
+
 mod ancestry;
 mod announcement;
 mod bridge;
 mod compiler;
 #[cfg(feature = "editor")]
 mod completion;
-#[cfg(feature = "debugger")]
+#[cfg(mrb_debug_hook)]
 mod debugger;
 #[cfg(feature = "editor")]
 mod documentation;
@@ -69,7 +73,7 @@ unsafe impl ExtensionLibrary for GodotMruby {
                 let realm = realm::Realm::open(game::RealmFiles, log::GodotLog, |realm| {
                     realm.install::<bridge::Godot>()
                 })?;
-                #[cfg(feature = "debugger")]
+                #[cfg(mrb_debug_hook)]
                 let realm = debugger::attach(realm);
                 Ok(realm)
             });

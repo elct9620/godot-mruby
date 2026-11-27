@@ -30,7 +30,7 @@ The extension keeps no Ruby state of its own: it turns what Godot asks into entr
 
 The realm is one `mrb_state`, reached only through `realm::enter`, and it reaches mruby only through beni. Calls flow downward, and the realm never turns back to Godot. The files it runs and the log it writes to are given to it as it opens.
 
-### 1.2 What ships
+### 1.2 The shipped addon
 
 ```
 res://addons/godot_mruby/
@@ -58,7 +58,7 @@ Each platform ships three builds of the crate, told apart by its `editor` featur
 | Without | yes | `<platform>.template_debug` | Debug export templates |
 | Without | no | `<platform>` | Release export templates |
 
-Only the editor's build carries its tools and the test runner, so a game ships neither. mruby asks before every instruction whether a debugger hook is installed, so the release template's archive leaves the hook out (`build_config/mruby.rb`).
+Only the editor's build carries its tools and the test runner, so a game ships neither. mruby asks before every instruction whether a debugger hook is installed, so the release template's archive leaves the hook out (`build_config/mruby.rb`). The debugger is built where the archive has the hook, as beni-sys reports it (`rust/build.rs`).
 
 ### 1.3 Source layout
 

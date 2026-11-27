@@ -28,9 +28,10 @@ module Extension
   PROFILES = { "release" => ["--release"], "debug" => [] }.freeze
 
   # The cargo flags for each library a platform ships: the editor's, with its
-  # tools and the test runner, and the two export templates load, without;
-  # the debug template's stops at the debugger's breakpoints, as the editor's.
-  KINDS = { "editor" => [], "template_debug" => ["--no-default-features", "--features", "debugger"],
+  # tools and the test runner, and the two export templates load, without.
+  # The debug template's stops at the debugger's breakpoints, as the editor's,
+  # for the mruby build it links carries the debug hook (MrubyBuild).
+  KINDS = { "editor" => [], "template_debug" => ["--no-default-features"],
             "template" => ["--no-default-features"] }.freeze
 
   module_function

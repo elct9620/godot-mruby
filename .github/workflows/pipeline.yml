@@ -45,6 +45,10 @@ jobs:
       # The libraries export templates load, built without the editor's tools.
       - run: cargo clippy --manifest-path rust/Cargo.toml --all-targets --no-default-features -- -D warnings
       - run: cargo test --manifest-path rust/Cargo.toml --no-default-features
+      # The release template's library, whose mruby leaves the debug hook out.
+      - run: cargo clippy --manifest-path rust/Cargo.toml --all-targets --no-default-features -- -D warnings
+        env:
+          MRUBY_LIB_DIR: ${{ github.workspace }}/vendor/mruby/build/host-template/lib
       - run: pipx install "gdtoolkit==4.*"
       - run: gdformat --check godot tasks/bench
       - run: gdlint godot tasks/bench
