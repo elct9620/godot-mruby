@@ -2,6 +2,6 @@
 
 source "https://rubygems.org"
 
-gem "beni", "~> 0.25.0"
+gem "beni", "~> 0.27.0"
 
 gem "rubocop", "~> 1.91"
