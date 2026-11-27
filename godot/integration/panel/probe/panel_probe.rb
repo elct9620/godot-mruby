@@ -1,8 +1,8 @@
-# Runs one test directory from the test panel and prints what the panel
-# lists, then activates the first row and prints the line the script editor
-# opened. Once the runner has read the panel's run file, it leaves one
-# again, as a run that stopped before the runner read it would, and prints
-# whether it remains.
+# Stops a run of the test panel as it starts, before the runner reads the
+# panel's run file, and prints whether the file was there at the stop and
+# remains once the panel saw it. Then runs one test directory from the panel
+# and prints what the panel lists, activates the first row and prints the
+# line the script editor opened.
 module Integration
   module Panel
     module Probe
@@ -12,6 +12,8 @@ module Integration
         DIRECTORY = "res://integration/runner/failures/assertion".freeze
         RUN_FILE = "user://godot_mruby/run.json".freeze
         PRESS_FRAME = 30
+        # Frames the panel is given to see the stopped run end.
+        SETTLE_FRAMES = 10
         LOOK_INTERVAL = 30
 
         def _ready
@@ -25,23 +27,20 @@ module Integration
 
           if @frames == PRESS_FRAME
             press(panel)
-          elsif @pressed && !@left && runner_took_run_file?
-            leave_run_file
+          elsif @frames == PRESS_FRAME + 1
+            stop_run
+          elsif @frames == PRESS_FRAME + 1 + SETTLE_FRAMES
+            puts "panel run file left: #{Godot::FileAccess.file_exists(RUN_FILE)}"
+            press(panel)
+            @pressed = true
           elsif @pressed && !@opened && (@frames % LOOK_INTERVAL).zero?
             look(panel)
           end
         end
 
-        def runner_took_run_file?
-          Godot::EditorInterface.is_playing_scene && !Godot::FileAccess.file_exists(RUN_FILE)
-        end
-
-        def leave_run_file
-          file = Godot::FileAccess.open(RUN_FILE, Godot::FileAccess::WRITE)
-          file.store_string("[]")
-          file.close
-          @left = true
-          puts "panel run file written while playing"
+        def stop_run
+          puts "panel run file at the stop: #{Godot::FileAccess.file_exists(RUN_FILE)}"
+          Godot::EditorInterface.stop_playing_scene
         end
 
         def press(panel)
@@ -50,7 +49,6 @@ module Integration
             directories.select(index) if directories.get_item_text(index) == DIRECTORY
           end
           button_by_text(panel, "Run").emit_signal(:pressed)
-          @pressed = true
         end
 
         def look(panel)
@@ -59,7 +57,6 @@ module Integration
           return if Godot::EditorInterface.is_playing_scene || root.nil? || root.get_child_count.zero?
 
           print_rows(panel, root)
-          puts "panel run file left: #{Godot::FileAccess.file_exists(RUN_FILE)}"
           root.get_child(0).select(0)
           tree.emit_signal(:item_activated)
           @opened = true

@@ -16,7 +16,7 @@ module Godot
     ].freeze
     OPEN_LINE = "panel opened: #{FAILURE_TEST}:9 shown: true".freeze
     RUN_FILE_LINES = [
-      "panel run file written while playing",
+      "panel run file at the stop: true",
       "panel run file left: false"
     ].freeze
 
@@ -49,7 +49,7 @@ module Godot
       missing = RUN_FILE_LINES.reject { |line| output.include?(line) }
       return if missing.empty?
 
-      raise "The test panel did not remove a run file left while it played, missing #{missing}:\n#{output}"
+      raise "The test panel did not remove the run file a stopped run left, missing #{missing}:\n#{output}"
     end
 
     # Opens the editor on a copy of the project with the probe enabled.
