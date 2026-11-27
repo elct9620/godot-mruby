@@ -4,8 +4,9 @@ How a game run under Godot's debugger stops its Ruby: at a breakpoint, and line 
 
 ### What a stop does not show
 
-- A frame names its file and line, not its method: the hook a stop runs in cannot read a method's name.
-- A stop shows no variables and evaluates no expression: the hook runs no Ruby and reads no value.
+- A stop runs no Ruby, so it names only what the project's files spell: a method or symbol whose name Ruby makes as it runs goes unnamed.
+- A local's value shows as it is only for `nil`, `true`, `false`, an Integer, a Float, a String and a symbol; any other object shows as unreadable.
+- A stop shows no members or globals and evaluates no expression.
 - A step into a method that takes arguments stops at its `def` line, where mruby takes them in, before its body.
 - A one-line block or loop stops once on its line, not at each pass.
 
@@ -106,3 +107,23 @@ How a game run under Godot's debugger stops its Ruby: at a breakpoint, and line 
 | Given | the debugger stopped at a line whose constant loads its file by name |
 | When | the debugger steps |
 | Then | it breaks at the loaded file's first line, not in the extension's loader |
+
+## `SA-011` A stop's stack names each frame's method
+
+| Attribute | Value |
+| --- | --- |
+| relates | `SA-004` |
+
+| Step | Statement |
+| --- | --- |
+| Given | the debugger stopped in a block of a method a callback called by an alias |
+| When | the debugger lists the stack |
+| Then | the block's and the method's frames name the method as defined, and the callback's frame names the callback |
+
+## `SA-012` A stop lists each frame's local variables
+
+| Step | Statement |
+| --- | --- |
+| Given | the debugger stopped in a block taking a numbered parameter, in a method holding a local of each kind a stop reads and a node |
+| When | the debugger lists the locals |
+| Then | it lists the block's parameter, then each of the method's locals with its value, and the node as unreadable |

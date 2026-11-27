@@ -1073,3 +1073,39 @@ A line of a Ruby file, and the method it is in when it names one.
 ```rust
 pub struct Location;
 ```
+
+## `Frame`
+
+A frame a debugger stopped in: where it stands and its local variables.
+
+| Attribute | Value |
+| --- | --- |
+| internal | yes |
+
+```rust
+pub struct Frame;
+```
+
+## `Local`
+
+A local variable of a stopped frame, by name.
+
+| Attribute | Value |
+| --- | --- |
+| internal | yes |
+
+```rust
+pub struct Local;
+```
+
+## `LocalValue`
+
+What a local variable holds, as far as a stop reads it without running Ruby.
+
+| Attribute | Value |
+| --- | --- |
+| internal | yes |
+
+```rust
+pub enum LocalValue {}
+```

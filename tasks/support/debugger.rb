@@ -11,6 +11,7 @@ module Godot
     SCENE = "res://integration/debugger/debugger.tscn"
     SCRIPT = "res://integration/debugger/stepper.rb"
     TALLY = "res://integration/debugger/tally.rb"
+    SPECIMEN = "res://integration/debugger/specimen.rb"
     # A break that nothing expected quits the game rather than waiting on
     # input that never comes.
     QUIT = "q"
@@ -22,7 +23,7 @@ module Godot
     STEPS = { breakpoint: "#{SCRIPT}:8", commands: %w[s s bt o c],
               places: ["#{SCRIPT}:8", "#{SCRIPT}:9", "#{TALLY}:10", "#{SCRIPT}:10"] }.freeze
     # The stack at the break in the called method.
-    STACK = ["*Frame 0 - #{TALLY}:10 in function ''", " Frame 1 - #{SCRIPT}:9 in function ''"].freeze
+    STACK = ["*Frame 0 - #{TALLY}:10 in function 'bump'", " Frame 1 - #{SCRIPT}:9 in function '_ready'"].freeze
     # A step over the call breaks at the line after it.
     STEP_OVER = { breakpoint: "#{SCRIPT}:9", commands: %w[n c], places: ["#{SCRIPT}:9", "#{SCRIPT}:10"] }.freeze
     # A step into the call that loads a file by name breaks in that file, not
@@ -32,6 +33,18 @@ module Godot
     # A breakpoint in another file than the one the callback starts in.
     ELSEWHERE = { breakpoint: "#{TALLY}:11", commands: %w[c], places: ["#{TALLY}:11"] }.freeze
     END_LINE = "stepped to 3"
+    # A break in a block of a method called by an alias, its stack listed,
+    # then its locals.
+    INSPECTION = { breakpoint: "#{SPECIMEN}:20", commands: %w[bt lv c] }.freeze
+    # The stack at that break: the block, then the method it runs in, each in
+    # the method's name, then the callback.
+    NAMED_STACK = ["*Frame 0 - #{SPECIMEN}:20 in function 'survey'",
+                   " Frame 1 - #{SPECIMEN}:19 in function 'survey'",
+                   " Frame 2 - #{SPECIMEN}:8 in function '_ready'"].freeze
+    # The block's locals, its numbered parameter first, then the method's,
+    # each value a stop reads shown as it is and the node as unreadable.
+    LOCALS = ["_1: 3", "count: 3", "ratio: 0.5", "label: crate", "kind: wooden", "sealed: true",
+              "nothing: <null>", "owner: (unreadable at a stop)"].freeze
 
     module_function
 
@@ -40,6 +53,7 @@ module Godot
       verify_step_over!(project)
       verify_elsewhere!(project)
       verify_loading!(project)
+      verify_inspection!(project)
     end
 
     # @behavior SA-001 SA-002 SA-003 SA-005 SA-007
@@ -53,6 +67,19 @@ module Godot
     # @behavior SA-004
     def stacked?(lines)
       lines.each_cons(STACK.size + 1).any? { |*frames, after| frames == STACK && !after.include?("Frame") }
+    end
+
+    # @behavior SA-011 SA-012
+    def verify_inspection!(project)
+      lines = debug(project, INSPECTION)
+      return if follows?(lines, NAMED_STACK) && follows?(lines, LOCALS)
+
+      raise "The debugger did not name the stack and locals at #{INSPECTION[:breakpoint]}:\n#{lines.join("\n")}"
+    end
+
+    # Whether `lines` holds `expected`, one line after another.
+    def follows?(lines, expected)
+      lines.each_cons(expected.size).include?(expected)
     end
 
     # @behavior SA-006

@@ -284,11 +284,18 @@ impl IScriptLanguageExtension for RubyLanguage {
 
     fn debug_get_stack_level_locals(
         &mut self,
-        _level: i32,
+        level: i32,
         _max_subitems: i32,
         _max_depth: i32,
     ) -> AnyDictionary {
-        empty_dictionary()
+        #[cfg(mrb_debug_hook)]
+        let (locals, values) = crate::debugger::locals(level);
+        #[cfg(not(mrb_debug_hook))]
+        let (locals, values) = {
+            let _ = level;
+            (PackedStringArray::new(), VarArray::new())
+        };
+        vdict! { "locals" => &locals, "values" => &values }.upcast_any_dictionary()
     }
 
     fn debug_get_stack_level_members(

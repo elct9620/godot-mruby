@@ -4,9 +4,12 @@
 //! Ruby the extension ships is stepped over, as its frames are left out of a
 //! backtrace.
 
-use std::sync::Arc;
+use std::sync::{Arc, Mutex, PoisonError};
 
 use beni::debug::{DebugInspector, TraceArg};
+use beni::{FromValue, Id, Mrb, Qfalse, Qnil, Qtrue, Symbol, Value};
+use ruby_prism::{Node, Visit};
+use rustc_hash::{FxHashMap, FxHashSet};
 
 use super::{
     EXTENSION_DIRECTORY, Location, Origin, Outermost, Realm, bookkeeping,
@@ -28,14 +31,119 @@ pub trait Debugger: Send {
     fn set_depth(&self, depth: i32);
     /// Holds the Ruby at `stack`, nearest frame first, until the debugger
     /// lets it go on.
-    fn stop(&self, stack: &[Location]);
+    fn stop(&self, stack: &[Frame]);
     /// Lets the debugger take in what it was sent, as each line does.
     fn poll(&self);
+}
+
+/// A frame a debugger stopped in: where it stands, in the method it names,
+/// and its local variables.
+pub struct Frame {
+    pub location: Location,
+    pub locals: Vec<Local>,
+}
+
+/// A local variable of a stopped frame.
+#[derive(Clone)]
+pub struct Local {
+    pub name: String,
+    pub value: LocalValue,
+}
+
+/// What a local variable holds, as far as a stop reads it: a stop runs no
+/// Ruby, so only values read without it, and a symbol whose name a project
+/// file spells.
+#[derive(Clone)]
+pub enum LocalValue {
+    Nil,
+    Bool(bool),
+    Integer(i64),
+    Float(f64),
+    String(String),
+    Symbol(String),
+    Unreadable,
+}
+
+/// The name of each symbol the project's files spell, which a stop answers
+/// for a method or a variable, since the hook it runs in cannot ask mruby.
+#[derive(Default)]
+pub(super) struct Names(Mutex<FxHashMap<Id, String>>);
+
+/// Keeps the names `source` spells in the realm `mrb` once a debugger is
+/// attached, before it compiles them into the same symbols. Only what mruby
+/// interns of the source is kept, so no symbol is made that it would not
+/// make; the extension's own Ruby is stepped over, so its names are not.
+pub(super) fn learn_names(mrb: &Mrb, file: &str, source: &str) {
+    let Some(names) = bookkeeping(mrb).names.get() else {
+        return;
+    };
+    if file.starts_with(EXTENSION_DIRECTORY) {
+        return;
+    }
+    let result = ruby_prism::parse(source.as_bytes());
+    let mut spelled = SpelledNames::default();
+    spelled.visit(&result.node());
+    let mut table = names.0.lock().unwrap_or_else(PoisonError::into_inner);
+    for name in spelled.0 {
+        if let Ok(id) = mrb.intern(&name) {
+            table
+                .entry(id)
+                .or_insert_with(|| String::from_utf8_lossy(&name).into_owned());
+        }
+    }
+}
+
+// The names of the methods, variables and symbols a file spells: each
+// scope's locals, which Prism lists with a block's numbered parameters, each
+// method it defines or calls, and each symbol literal.
+#[derive(Default)]
+struct SpelledNames(FxHashSet<Vec<u8>>);
+
+impl SpelledNames {
+    fn add(&mut self, name: &[u8]) {
+        if !self.0.contains(name) {
+            self.0.insert(name.to_vec());
+        }
+    }
+
+    fn add_node(&mut self, node: &Node<'_>) {
+        if let Some(def) = node.as_def_node() {
+            self.add(def.name().as_slice());
+        }
+        let locals = node
+            .as_program_node()
+            .map(|scope| scope.locals())
+            .or_else(|| node.as_class_node().map(|scope| scope.locals()))
+            .or_else(|| node.as_module_node().map(|scope| scope.locals()))
+            .or_else(|| node.as_singleton_class_node().map(|scope| scope.locals()))
+            .or_else(|| node.as_def_node().map(|scope| scope.locals()))
+            .or_else(|| node.as_block_node().map(|scope| scope.locals()))
+            .or_else(|| node.as_lambda_node().map(|scope| scope.locals()));
+        for local in locals.iter().flatten() {
+            self.add(local.as_slice());
+        }
+        if let Some(call) = node.as_call_node() {
+            self.add(call.name().as_slice());
+        } else if let Some(symbol) = node.as_symbol_node() {
+            self.add(symbol.unescaped());
+        }
+    }
+}
+
+impl<'pr> Visit<'pr> for SpelledNames {
+    fn visit_branch_node_enter(&mut self, node: Node<'pr>) {
+        self.add_node(&node);
+    }
+
+    fn visit_leaf_node_enter(&mut self, node: Node<'pr>) {
+        self.add_node(&node);
+    }
 }
 
 impl Realm {
     /// Stops the Ruby this realm runs where `debugger` asks, from now on.
     pub fn attach_debugger(&mut self, debugger: impl Debugger + 'static) {
+        let names = Arc::clone(bookkeeping(&self.mrb).names.get_or_init(Arc::default));
         let outermost = Arc::clone(&bookkeeping(&self.mrb).outermost);
         let mut lines = Lines::default();
         let mut depth = 0;
@@ -56,7 +164,7 @@ impl Realm {
             let entered = lines.count_project_frames() - depth;
             depth += entered;
             if is_stopping(&debugger, entered, line.get() as u32, &file) {
-                debugger.stop(&collect_stack(inspector, &outermost));
+                debugger.stop(&collect_stack(inspector, &outermost, &names));
             }
             debugger.poll();
         });
@@ -82,17 +190,74 @@ fn is_stopping(debugger: &impl Debugger, entered: i32, line: u32, file: &str) ->
 }
 
 // The frames of the running fiber that stand at a line, nearest first, as a
-// backtrace keeps them. Under a call from Rust, the outermost frame is the
-// top level of the last file run, which finished, so it is left out.
-fn collect_stack(inspector: DebugInspector<'_>, outermost: &Outermost) -> Vec<Location> {
+// backtrace keeps them, each with what its method and variables are named.
+// Under a call from Rust, the outermost frame is the top level of the last
+// file run, which finished, so it is left out.
+fn collect_stack(
+    inspector: DebugInspector<'_>,
+    outermost: &Outermost,
+    names: &Names,
+) -> Vec<Frame> {
+    let names = names.0.lock().unwrap_or_else(PoisonError::into_inner);
     let under_call = matches!(outermost.get(), Some(Origin::Call));
     let count = inspector.frame_depth(0).map_or(0, |depth| depth + 1);
-    let mut stack: Vec<Location> = (0..count)
+    let mut frames: Vec<Frame> = (0..count)
         .filter(|&index| !(under_call && index + 1 == count))
-        .filter_map(|index| locate_frame(inspector, index))
+        .filter_map(|index| read_frame(inspector, index, &names))
         .collect();
-    leave_out_extension_frames(&mut stack);
-    stack
+    leave_out_extension_frames(&mut frames, |frame| &frame.location);
+    frames
+}
+
+// The frame `index` of a stop, named from `names`; nothing for a frame
+// running Rust or C code, or code that carries no line numbers.
+fn read_frame(
+    inspector: DebugInspector<'_>,
+    index: usize,
+    names: &FxHashMap<Id, String>,
+) -> Option<Frame> {
+    let mut location = locate_frame(inspector, index)?;
+    if let Some(name) = inspector
+        .frame_method_id(index)
+        .and_then(|id| names.get(&id))
+    {
+        location.function.clone_from(name);
+    }
+    let locals = inspector
+        .frame_local_variables(index)
+        .unwrap_or_default()
+        .into_iter()
+        .filter_map(|(id, value)| {
+            Some(Local {
+                name: names.get(&id)?.clone(),
+                value: read_value(value, names),
+            })
+        })
+        .collect();
+    Some(Frame { location, locals })
+}
+
+// What `value` holds, read without running Ruby.
+fn read_value(value: Value, names: &FxHashMap<Id, String>) -> LocalValue {
+    if Qnil::from_value(value).is_some() {
+        LocalValue::Nil
+    } else if Qtrue::from_value(value).is_some() {
+        LocalValue::Bool(true)
+    } else if Qfalse::from_value(value).is_some() {
+        LocalValue::Bool(false)
+    } else if let Some(integer) = i64::from_value(value) {
+        LocalValue::Integer(integer)
+    } else if let Some(float) = f64::from_value(value) {
+        LocalValue::Float(float)
+    } else if let Some(string) = String::from_value(value) {
+        LocalValue::String(string)
+    } else if let Some(name) =
+        Symbol::from_value(value).and_then(|symbol| names.get(&Id::from(symbol)))
+    {
+        LocalValue::Symbol(name.clone())
+    } else {
+        LocalValue::Unreadable
+    }
 }
 
 // The line each frame of the running fiber last started, outermost first, so

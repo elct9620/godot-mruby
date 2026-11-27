@@ -453,7 +453,7 @@ The index is built from the paths its files give, and the executor takes each fi
 
 #### 3.2.1 Debugger
 
-A debugger attached to the realm stops it before a line, through mruby's code fetch hook. The hook runs no Ruby, and the release template's build has no hook.
+A debugger attached to the realm stops it before a line, through mruby's code fetch hook. The hook runs no Ruby, so the names a stop shows come from a table kept as each project file compiles. The release template's build has no hook.
 
 ```
 code fetch hook ──► a project frame starts a line?

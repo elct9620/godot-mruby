@@ -29,7 +29,7 @@ mod reentrant_lock;
 mod registry;
 
 #[cfg(mrb_debug_hook)]
-pub use debugger::Debugger;
+pub use debugger::{Debugger, Frame, Local, LocalValue};
 use executor::Declaration;
 use extensions::ExtensionData;
 pub use index::{ClassIndex, Roots, join_inner_path, normalize, split_inner_path};
@@ -184,6 +184,10 @@ struct Bookkeeping {
     method_symbols: RefCell<FxHashMap<String, Opaque<Symbol>>>,
     // What each extension keeps for the realm, by its type.
     extension_data: ExtensionData,
+    // The names the project's files spell, kept once a debugger is attached,
+    // so a stop names what it reads.
+    #[cfg(mrb_debug_hook)]
+    names: OnceCell<Arc<debugger::Names>>,
 }
 
 // How the Ruby running now started, while any does.
@@ -267,6 +271,8 @@ fn bookkeeping(mrb: &Mrb) -> &Bookkeeping {
 // writing what the compiler warns about to the log at its line.
 fn compile(mrb: &Mrb, name: &CStr, source: &str) -> Result<(), Error> {
     let file = name.to_string_lossy();
+    #[cfg(mrb_debug_hook)]
+    debugger::learn_names(mrb, &file, source);
     compiler::run(mrb, name, source, |warning| {
         let at = Location::new(file.clone().into_owned(), warning.line);
         bookkeeping(mrb)
@@ -751,6 +757,8 @@ impl Realm {
             spellings: RefCell::default(),
             method_symbols: RefCell::default(),
             extension_data: ExtensionData::default(),
+            #[cfg(mrb_debug_hook)]
+            names: OnceCell::new(),
         };
         if mrb.set_user_data(bookkeeping).is_err() {
             return Err(RubyError::from_message(
@@ -1166,18 +1174,16 @@ fn filter_locations(mrb: &Mrb, mut frames: Vec<Location>) -> Vec<Location> {
     if under_call && frames.last().is_some_and(|frame| frame.function.is_empty()) {
         frames.pop();
     }
-    leave_out_extension_frames(&mut frames);
+    leave_out_extension_frames(&mut frames, |frame| frame);
     frames
 }
 
-// Leaves out the frames of the Ruby the extension ships, unless no frame is
-// the project's.
-fn leave_out_extension_frames(frames: &mut Vec<Location>) {
-    if frames
-        .iter()
-        .any(|frame| !frame.file.starts_with(EXTENSION_DIRECTORY))
-    {
-        frames.retain(|frame| !frame.file.starts_with(EXTENSION_DIRECTORY));
+// Leaves out the frames of the Ruby the extension ships, each standing at
+// the location `locate` reads, unless no frame is the project's.
+fn leave_out_extension_frames<T>(frames: &mut Vec<T>, locate: impl Fn(&T) -> &Location) {
+    let is_extension = |frame: &T| locate(frame).file.starts_with(EXTENSION_DIRECTORY);
+    if !frames.iter().all(is_extension) {
+        frames.retain(|frame| !is_extension(frame));
     }
 }
 

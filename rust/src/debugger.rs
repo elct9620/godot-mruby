@@ -2,14 +2,15 @@
 //! steps are the engine's, and a stop is a debug break the language answers
 //! the stack of, as GDScript breaks.
 
-use std::cell::Cell;
+use std::cell::{Cell, RefCell};
 use std::sync::{Mutex, PoisonError};
 
-use godot::builtin::{GString, StringName};
+use godot::builtin::{GString, PackedStringArray, StringName, VarArray, Variant};
 use godot::classes::{EngineDebugger, ScriptLanguage};
+use godot::meta::ToGodot;
 use godot::obj::Singleton;
 
-use crate::realm::{self, Location, Realm};
+use crate::realm::{self, Frame, Local, LocalValue, Location, Realm};
 use crate::{language, log};
 
 // Why a debug break stops, as GDScript words it for a breakpoint and a step.
@@ -18,7 +19,14 @@ const BREAKPOINT: &str = "Breakpoint";
 thread_local! {
     // Whether this thread is stopped at a debug break.
     static STOPPED: Cell<bool> = const { Cell::new(false) };
+    // The local variables of each frame of this thread's debug break,
+    // nearest first.
+    static LOCALS: RefCell<Vec<Vec<Local>>> = const { RefCell::new(Vec::new()) };
 }
+
+// How a stop shows a value it cannot read without running Ruby, apart from
+// any value Ruby holds.
+const UNREADABLE: &str = "(unreadable at a stop)";
 
 /// `realm`, stopping its Ruby at Godot's breakpoints and steps when the game
 /// runs under a debugger.
@@ -27,6 +35,38 @@ pub fn attach(mut realm: Realm) -> Realm {
         realm.attach_debugger(GodotDebugger::default());
     }
     realm
+}
+
+/// The names and values of the local variables of the frame `level` of
+/// this thread's debug break, nearest first; none while it is not stopped.
+pub fn locals(level: i32) -> (PackedStringArray, VarArray) {
+    LOCALS.with_borrow(|frames| {
+        let locals = usize::try_from(level)
+            .ok()
+            .and_then(|level| frames.get(level))
+            .map_or(&[][..], Vec::as_slice);
+        let names = locals
+            .iter()
+            .map(|local| GString::from(local.name.as_str()))
+            .collect();
+        let values = locals
+            .iter()
+            .map(|local| show_value(&local.value))
+            .collect();
+        (names, values)
+    })
+}
+
+fn show_value(value: &LocalValue) -> Variant {
+    match value {
+        LocalValue::Nil => Variant::nil(),
+        LocalValue::Bool(boolean) => boolean.to_variant(),
+        LocalValue::Integer(integer) => integer.to_variant(),
+        LocalValue::Float(float) => float.to_variant(),
+        LocalValue::String(string) => string.to_variant(),
+        LocalValue::Symbol(name) => StringName::from(name.as_str()).to_variant(),
+        LocalValue::Unreadable => UNREADABLE.to_variant(),
+    }
 }
 
 /// Why this thread's debug break stopped, empty while it is not stopped.
@@ -71,13 +111,17 @@ impl realm::Debugger for GodotDebugger {
 
     // The language answers `stack` while Godot holds the break, as it
     // answers an exception's backtrace while one is written.
-    fn stop(&self, stack: &[Location]) {
+    fn stop(&self, stack: &[Frame]) {
         let Some(language) = language::language() else {
             return;
         };
-        log::report_with_backtrace(stack, || {
+        let locations: Vec<Location> = stack.iter().map(|frame| frame.location.clone()).collect();
+        let locals = stack.iter().map(|frame| frame.locals.clone()).collect();
+        log::report_with_backtrace(&locations, || {
             STOPPED.set(true);
+            let outer = LOCALS.replace(locals);
             EngineDebugger::singleton().script_debug(&language.upcast::<ScriptLanguage>());
+            LOCALS.set(outer);
             STOPPED.set(false);
         });
     }
