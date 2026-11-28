@@ -16,10 +16,16 @@ module Bench
       [describe_setup(results), describe_baseline(baseline, results["cpu"]),
        (tabulate_growth(growth) unless growth.empty?),
        tabulate_battle(results, baseline),
-       tabulate_spreads("call, ns", results["operations"], "%.0f", baseline&.fetch("operations", nil)),
-       tabulate_spreads("call under a debugger, ns", results["operations_under_debugger"], "%.0f",
-                        baseline&.fetch("operations_under_debugger", nil))]
+       tabulate_part("battle under a debugger, ms a round", "battle_under_debugger", "%.1f", results, baseline),
+       tabulate_part("call, ns", "operations", "%.0f", results, baseline),
+       tabulate_part("call under a debugger, ns", "operations_under_debugger", "%.0f", results, baseline)]
         .compact.join("\n\n")
+    end
+
+    # The part of `results` under `key` as its table, beside `baseline`'s
+    # when it holds the part.
+    def tabulate_part(heading, key, unit, results, baseline)
+      tabulate_spreads(heading, results[key], unit, baseline&.fetch(key, nil))
     end
 
     # The build, the Godot and the CPU the results were measured with.

@@ -91,6 +91,7 @@ Build output stays out of the repository. `vendor/` holds mruby's source and arc
 |---|---|---|
 | Growth | `growth/` | a project's files at each size |
 | Battle | `battle/` | a round of `godot/src`'s battle, as written and in `ideal/` |
+| Battle under a debugger | `battle/` | the same, with Godot's debugger attached as in the editor |
 | Calls | `battle/base/` | one call of each kind a game makes |
 | Calls under a debugger | `battle/base/` | the same, with Godot's debugger attached as in the editor |
 

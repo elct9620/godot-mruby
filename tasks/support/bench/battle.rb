@@ -28,17 +28,22 @@ module Bench
     FRAME_LIMIT = "20000"
     # What the measure scene prints once the rounds are over.
     OUTCOME = /^battle frames=(\d+) usec=(\d+) breached=(\w+)$/
+    # Godot's command-line debugger, which every run from the editor has in
+    # its remote form: it holds no breakpoint, and a break nothing expected
+    # quits rather than waiting for input.
+    UNDER_DEBUGGER = { arguments: ["-d"], options: { stdin_data: "q\n" } }.freeze
+    PLAIN = { arguments: [], options: {} }.freeze
 
     module_function
 
     # Each style's round in milliseconds for each language, and the ratio,
-    # each as the median of the pairs and their range.
-    def measure(source = Godot::PROJECT)
+    # each as the median of the pairs and their range, played as `run` says.
+    def measure(source = Godot::PROJECT, run: PLAIN)
       STYLES.to_h do |style|
         Dir.mktmpdir do |project|
           generate(project, style, source)
           Godot.run_editor(project)
-          [style, summarize_pairs(Array.new(PAIRS) { play_pair(project) })]
+          [style, summarize_pairs(Array.new(PAIRS) { play_pair(project, run) })]
         end
       end
     end
@@ -53,8 +58,8 @@ module Bench
 
     # One round's milliseconds in each language, Ruby first, after checking
     # the two battles ended alike.
-    def play_pair(project)
-      ruby, gdscript = SCENES.values.map { |scene| play(project, scene) }
+    def play_pair(project, run = PLAIN)
+      ruby, gdscript = SCENES.values.map { |scene| play(project, scene, run) }
       unless ruby.except(:usec) == gdscript.except(:usec)
         raise "The battles ended apart: Ruby #{ruby}, GDScript #{gdscript}"
       end
@@ -63,9 +68,9 @@ module Bench
     end
 
     # The frames, microseconds and outcome of ROUNDS rounds of `scene`.
-    def play(project, scene)
-      output, = Godot.run_scene(project, "res://meter.tscn", "--fixed-fps", "60", "--quit-after", FRAME_LIMIT,
-                                "--", scene, WAVE.to_s, ROUNDS.to_s)
+    def play(project, scene, run = PLAIN)
+      output, = Godot.run_scene(project, "res://meter.tscn", *run[:arguments], "--fixed-fps", "60",
+                                "--quit-after", FRAME_LIMIT, "--", scene, WAVE.to_s, ROUNDS.to_s, **run[:options])
       outcome = output.match(OUTCOME)
       raise "The battle #{scene} did not finish:\n#{output}" unless outcome
 
