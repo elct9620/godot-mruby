@@ -102,6 +102,7 @@ These are what a project meets today, each with what to do about it.
 |---|---|
 | An exported game ships its `.rb` files as source | keep secrets out of scripts |
 | A debugger stop reads only plain values and evaluates no expression | trace objects with `print` |
+| A debugger step does not follow a fiber's `resume` | set a breakpoint inside the block, or on the line after `resume` |
 | Ruby and the engine call into each other at most 24 deep | defer a call with `call_deferred` |
 | Completion infers no variable's type | write the name bare, or after `self.` or `Godot::` |
 | A file's top level runs in the editor | keep game work in methods |

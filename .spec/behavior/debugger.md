@@ -11,6 +11,7 @@ How a game run under Godot's debugger stops its Ruby: at a breakpoint, and line 
 - A one-line block or loop stops once on its line, not at each pass.
 - A stop in a fiber lists the fiber's own frames, not the ones that resumed it.
 - A fiber's block is named for no method, and a stop in a method it calls lists no frame for it.
+- A step counts no call across a fiber's `resume`: stepping over it stops in the block, stepping out of the block runs on, and a breakpoint on its line stops again as it returns.
 
 ## Includes
 
