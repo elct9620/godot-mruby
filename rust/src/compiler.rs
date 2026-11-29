@@ -39,7 +39,7 @@ pub fn run(
     source: &str,
     mut warned: impl FnMut(Warning),
 ) -> Result<(), Error> {
-    let Some(context) = Ccontext::new(mrb, name) else {
+    let Some(mut context) = Ccontext::new(mrb) else {
         let class = mrb.exc_get(c"RuntimeError")?;
         return Err(Error::new(
             mrb,
@@ -47,6 +47,7 @@ pub fn run(
             "mruby could not make a compile context",
         ));
     };
+    context.filename(name);
     let outcome = context.load_nstring(source.as_bytes());
     collect_warnings(&context).into_iter().for_each(&mut warned);
     outcome.map(|_| ())
@@ -71,12 +72,13 @@ pub fn diagnose(name: &CStr, source: &str) -> Diagnostics {
             };
         }
     };
-    let Some(context) = Ccontext::new(&mrb, name) else {
+    let Some(mut context) = Ccontext::new(&mrb) else {
         return Diagnostics {
             error: Some(error("mruby could not make a compile context".to_owned())),
             warnings: Vec::new(),
         };
     };
+    context.filename(name);
     let error = match context.compile(source.as_bytes()) {
         Ok(_) => None,
         Err(Error::Syntax(parsed)) => {
