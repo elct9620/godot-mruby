@@ -6,7 +6,7 @@
 
 use std::sync::{Arc, Mutex, PoisonError};
 
-use beni::debug::{DebugInspector, TraceArg};
+use beni::debug::{DebugInspector, Irep, TraceArg};
 use beni::{FromValue, Id, Mrb, Qfalse, Qnil, Qtrue, Symbol, Value};
 use ruby_prism::{Node, Visit};
 use rustc_hash::{FxHashMap, FxHashSet};
@@ -147,6 +147,11 @@ impl Realm {
         let outermost = Arc::clone(&bookkeeping(&self.mrb).outermost);
         let mut lines = Lines::default();
         let mut depth = 0;
+        // The extension's methods and blocks met so far, whose lines are
+        // stepped over without reading their file. Their code lives as long
+        // as their method stays defined, which an extension's method always
+        // does, so no other code comes to share its identity.
+        let mut extension_code = FxHashSet::<Irep>::default();
         self.mrb.set_code_fetch_hook(move |arg: TraceArg<'_>| {
             let Some(line) = arg.lineno() else { return };
             let inspector = arg.debug_inspector();
@@ -156,8 +161,17 @@ impl Realm {
             if !lines.start(running, line.get()) {
                 return;
             }
+            let code = inspector.frame_iseq_get(0);
+            if code.is_some_and(|code| extension_code.contains(&code)) {
+                return;
+            }
             let file = arg.path().unwrap_or_default();
             if file.starts_with(EXTENSION_DIRECTORY) {
+                if let Some(code) = code
+                    && inspector.frame_method_id(0).is_some()
+                {
+                    extension_code.insert(code);
+                }
                 return;
             }
             lines.claim(running);
