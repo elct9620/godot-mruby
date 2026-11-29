@@ -9,7 +9,7 @@ extends EditorPlugin
 # seen, asking the language about each on another thread, as the editor
 # reloads after its scan begins when it regains focus; on Windows, which
 # unloads the old library while that thread may still return through it,
-# it reloads once the scan is over. A GDScript drives it,
+# it reloads once the editor is not scanning. A GDScript drives it,
 # since a Ruby probe would be reloaded with the extension, and it ends the
 # editor once it has printed all and the scan is over.
 
@@ -24,7 +24,7 @@ const RELIST_FRAMES := 15
 
 var _frames := 0
 var _reload_frame := 0
-var _is_scan_started := false
+var _is_reload_prepared := false
 var _ember: Node2D
 var _hearth: Node2D
 
@@ -40,8 +40,8 @@ func _process(_delta: float) -> void:
 	_frames += 1
 	if _frames < SCAN_FRAME:
 		return
-	if not _is_scan_started:
-		_is_scan_started = _scan_new_files()
+	if not _is_reload_prepared:
+		_is_reload_prepared = _prepare_reload()
 	elif _reload_frame == 0 and _is_scan_half_done_or_over():
 		_reload_frame = _frames
 		print("scanning as the extension reloads: ", _is_scanning())
@@ -70,12 +70,16 @@ func _export_glow() -> void:
 	script.reload()
 
 
-# Writes files the editor has not seen and has it scan them, once it is not
-# scanning already, answering whether the scan began.
-func _scan_new_files() -> bool:
+# Has the editor scan files it has not seen, written first, once it is not
+# scanning already, answering whether the reload may follow. On Windows,
+# which unloads the old library under the scan's thread, it scans nothing
+# and lets the reload follow once the editor is not scanning.
+func _prepare_reload() -> bool:
 	var filesystem := EditorInterface.get_resource_filesystem()
 	if filesystem.is_scanning():
 		return false
+	if _is_library_unloaded():
+		return true
 	DirAccess.make_dir_recursive_absolute(SCANNED)
 	for index in SCANNED_FILES:
 		var file := FileAccess.open("%s/scanned_%d.rb" % [SCANNED, index], FileAccess.WRITE)
@@ -98,11 +102,8 @@ func _look() -> void:
 
 # Whether the scan the probe began is past half of its files, so another
 # thread is asking the language about them as the extension reloads, or has
-# ended, which a machine too fast for the probe shows. On Windows only its
-# end is waited for, since the library unloads under that thread there.
+# ended, which a machine too fast for the probe shows.
 func _is_scan_half_done_or_over() -> bool:
-	if OS.get_name() == "Windows":
-		return not _is_scanning()
 	return (
 		not _is_scanning()
 		or EditorInterface.get_resource_filesystem().get_scanning_progress() >= 0.5
@@ -111,3 +112,8 @@ func _is_scan_half_done_or_over() -> bool:
 
 func _is_scanning() -> bool:
 	return EditorInterface.get_resource_filesystem().is_scanning()
+
+
+# Whether the platform unloads the old library as the extension reloads.
+func _is_library_unloaded() -> bool:
+	return OS.get_name() == "Windows"

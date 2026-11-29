@@ -24,7 +24,7 @@ module Godot
     REREGISTER_LINE = "which appears to be already registered"
     # Whether the probe's scan is running as the extension reloads: on
     # Windows, which unloads the old library under the scan's thread, the
-    # probe waits for the scan to end.
+    # probe scans nothing and reloads while the editor is not scanning.
     SCANNING_LINE = "scanning as the extension reloads: %s"
 
     module_function
