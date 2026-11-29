@@ -13,7 +13,8 @@ module Godot
       "WARNING: else without rescue is useless" => "(res://integration/report/warner.rb:9)",
       %(SCRIPT ERROR: syntax error, unexpected "'end'", expecting end of file) =>
         "(res://integration/report/typo.rb:12)",
-      "SCRIPT ERROR: wrong key" => "unlock (res://integration/report/fuse.rb:10)"
+      "SCRIPT ERROR: wrong key" => "unlock (res://integration/report/fuse.rb:10)",
+      "SCRIPT ERROR: tangled thread" => "(res://integration/report/bobbin.rb:7)"
     }.freeze
     # What the report scene's Ruby reports through Godot's own functions.
     PUSH_LINES = ["ERROR: push_error from mruby", "WARNING: push_warning from mruby"].freeze
@@ -39,7 +40,7 @@ module Godot
 
     # Runs the report scene and looks for each report followed by its location,
     # and for the backtraces of the exception and of what Ruby pushed.
-    # @behavior RR-001 RR-002 RR-003 RR-004 RR-006 RR-009 RR-010 RR-011
+    # @behavior RR-001 RR-002 RR-003 RR-004 RR-006 RR-009 RR-010 RR-011 RR-013
     def verify!(project)
       verify_reports!(*Godot.run_scene(project, SCENE, "--quit-after", "3"))
     end

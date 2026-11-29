@@ -203,6 +203,14 @@ impl Outermost {
         }
     }
 
+    // Whether the outermost of `count` frames, nearest first, can be the top
+    // level of the last file run, which finished: under a call from Rust it
+    // lies below the frame running, as a fiber's block running a line, the
+    // fiber's only frame, never does.
+    fn has_finished_frame(&self, count: usize) -> bool {
+        matches!(self.get(), Some(Origin::Call)) && count > 1
+    }
+
     fn set(&self, origin: Option<Origin>) {
         let code = match origin {
             None => 0,
@@ -1187,15 +1195,16 @@ fn filter_frames(mrb: &Mrb, backtrace: &[String]) -> Vec<Location> {
 
 // The frames Ruby called through among `frames`, most recent first. Under a
 // call from Rust, the top level mruby's base frame kept from the last file it
-// ran is not one Ruby called through, so it is left out. So are the frames of
-// the Ruby the extension ships, as minitest leaves out its own, so what the
-// extension reports is placed where the project's Ruby called it; a
+// ran is not one Ruby called through, so an outermost frame in no method is
+// left out unless it is the only one, as a fiber's block is. So are the
+// frames of the Ruby the extension ships, as minitest leaves out its own, so
+// what the extension reports is placed where the project's Ruby called it; a
 // backtrace with no project frame keeps them all.
 fn filter_locations(mrb: &Mrb, mut frames: Vec<Location>) -> Vec<Location> {
-    let under_call = mrb
+    let has_finished_frame = mrb
         .user_data::<Bookkeeping>()
-        .is_some_and(|kept| matches!(kept.outermost.get(), Some(Origin::Call)));
-    if under_call && frames.last().is_some_and(|frame| frame.function.is_empty()) {
+        .is_some_and(|kept| kept.outermost.has_finished_frame(frames.len()));
+    if has_finished_frame && frames.last().is_some_and(|frame| frame.function.is_empty()) {
         frames.pop();
     }
     leave_out_extension_frames(&mut frames, |frame| frame);

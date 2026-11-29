@@ -8,6 +8,7 @@ How what mruby has to say about a Ruby file reaches Godot: through the log, at t
 - An mruby bug or an exception with nowhere to go ends the process with a message on standard error.
 - A report carries the line, not the column: the log has no place for one.
 - A file's compiler warnings are reported after the file has run, so they follow what it printed.
+- A backtrace raised in a fiber holds the fiber's own frames, and leaves out its block when the block called the method that raised.
 
 ## Includes
 
@@ -122,3 +123,15 @@ How what mruby has to say about a Ruby file reaches Godot: through the log, at t
 | Given | the node scripts of `RR-009`, `RR-010` and `RR-011`, exported for the release template, whose mruby has no debug hook |
 | When | the game runs |
 | Then | each error and warning carries the same Ruby backtrace as in the editor |
+
+## `RR-013` An exception a fiber's block raises appears at the block's line
+
+| Attribute | Value |
+| --- | --- |
+| relates | `RR-003` |
+
+| Step | Statement |
+| --- | --- |
+| Given | a node script whose callback resumes a fiber whose block raises |
+| When | the scene runs |
+| Then | the log carries the exception's message as a script error at the block's file and line |
