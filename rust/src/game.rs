@@ -432,6 +432,107 @@ mod tests {
         listing
     }
 
+    const BASE: &str = "res://units/base.rb";
+
+    // A project of `scripts` node scripts extending one base, counting how
+    // many times it is listed and its files' sources are read.
+    struct Barracks {
+        scripts: usize,
+        listings: Mutex<usize>,
+        sources: Mutex<usize>,
+    }
+
+    impl Barracks {
+        fn new(scripts: usize) -> Self {
+            Self {
+                scripts,
+                listings: Mutex::new(0),
+                sources: Mutex::new(0),
+            }
+        }
+
+        fn script_path(index: usize) -> String {
+            format!("res://units/unit_{index}.rb")
+        }
+
+        fn script_source(index: usize) -> String {
+            format!("module Units\n  class Unit{index} < Base\n  end\nend\n")
+        }
+    }
+
+    impl Files for &Barracks {
+        fn paths(&self) -> Vec<String> {
+            *self.listings.lock().unwrap() += 1;
+            (0..self.scripts)
+                .map(Barracks::script_path)
+                .chain([BASE.to_owned()])
+                .collect()
+        }
+
+        fn source_by_path(&self, path: &str) -> Result<String, String> {
+            *self.sources.lock().unwrap() += 1;
+            if path == BASE {
+                return Ok("module Units\n  class Base < Godot::Node2D\n  end\nend\n".to_owned());
+            }
+            Err(format!("no source read for {path}"))
+        }
+
+        fn declarations_by_path(&self, _path: &str) -> Declarations {
+            Declarations::default()
+        }
+    }
+
+    // How many times a project was listed and its sources read for each
+    // script whose ancestry was traced, and whether the class index built for
+    // the first script answered the rest.
+    #[derive(Debug, PartialEq)]
+    struct Traces {
+        listings: usize,
+        sources_per_script: usize,
+        is_index_kept: bool,
+    }
+
+    // What tracing every script's ancestry through a listing of `barracks`
+    // read, as the game's files answer a node given each script.
+    fn count_traces(barracks: &Barracks) -> Traces {
+        let listing = Listing::new(barracks, |_| true);
+        let mut first_index = None;
+        for index in 0..barracks.scripts {
+            let path = Barracks::script_path(index);
+            let header =
+                Header::from_source(&path, &Barracks::script_source(index), &listing.roots());
+            let ancestry = crate::ancestry::trace_ancestry(&path, &header, &listing);
+            assert!(ancestry.is_ok(), "{path} traces to an engine class");
+            first_index.get_or_insert_with(|| listing.lock_index().clone());
+        }
+        let is_index_kept = match (first_index.flatten(), listing.lock_index().clone()) {
+            (Some(first), Some(last)) => Arc::ptr_eq(&first, &last),
+            _ => false,
+        };
+        Traces {
+            listings: *barracks.listings.lock().unwrap(),
+            sources_per_script: *barracks.sources.lock().unwrap() / barracks.scripts,
+            is_index_kept,
+        }
+    }
+
+    // @behavior RL-038
+    #[test]
+    fn a_node_scripts_ancestry_reads_its_own_lineage_alone() {
+        let small = count_traces(&Barracks::new(20));
+        let large = count_traces(&Barracks::new(400));
+
+        assert_eq!(small, large);
+        assert_eq!(
+            small.sources_per_script, 1,
+            "each script reads its base once: {small:?}"
+        );
+        assert!(
+            small.is_index_kept,
+            "one class index answers every script: {small:?}"
+        );
+    }
+
     // @behavior RL-041
     #[test]
     fn a_file_a_listing_finds_arrives_once() {

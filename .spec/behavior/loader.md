@@ -309,13 +309,17 @@ How a file's constants reach the Ruby that uses them without `require`: a realm'
 | When | Ruby reaches each file's constant by name in each project |
 | Then | each project's files are listed as many times as the other's, and each file's source and declarations are read as many times |
 
-## `RL-038` Giving nodes their scripts takes time in proportion to the files
+## `RL-038` A node script's ancestry reads its own lineage alone
+
+| Attribute | Value |
+| --- | --- |
+| relates | `RL-037` |
 
 | Step | Statement |
 | --- | --- |
-| Given | a project of library files and node scripts extending one base, and one twenty times its size |
-| When | a node is given each node script in each project |
-| Then | the larger project takes at most twice twenty times as long |
+| Given | a project of node scripts extending one base, as the game's files are listed, and one twenty times its size |
+| When | each node script's ancestry is read in each project, as a node is given the script |
+| Then | each project's files are listed as many times as the other's, each script's lineage is read as many times, and one class index answers every script |
 
 ## `RL-039` A file added since the realm opened loads by name once the realm takes the project's files in
 
