@@ -43,8 +43,9 @@ pub fn register() {
 
 pub fn unregister() {
     if let Some(id) = SAVER.lock().unwrap().take() {
-        let saver = Gd::<ResourceFormatSaverRubyScript>::from_instance_id(id);
+        let mut saver = Gd::<ResourceFormatSaverRubyScript>::from_instance_id(id);
         ResourceSaver::singleton().remove_resource_format_saver(&saver);
+        crate::wait_for_calls(&mut saver);
     }
 }
 

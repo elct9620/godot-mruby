@@ -1,4 +1,5 @@
 use godot::init::InitStage;
+use godot::obj::WithBaseField;
 use godot::prelude::*;
 
 // The editor's runs always stop at the debugger's breakpoints.
@@ -54,6 +55,16 @@ struct GodotMruby;
 // longer than Ruby holds the realm for a frame's work, short enough that a
 // game stuck on two threads waiting for each other is told of at once.
 const REALM_PATIENCE: std::time::Duration = std::time::Duration::from_secs(5);
+
+/// Waits for the calls other threads are making into `object` once Godot
+/// hands it to no new caller. The editor's scan asks the language and the
+/// resource formats about each file on its own thread, outside the locks
+/// Godot unregisters them under, so freeing or dropping `object` at once
+/// would destroy it under a call; a mutable bind waits for every other
+/// thread's bind to end.
+fn wait_for_calls<T: WithBaseField>(object: &mut Gd<T>) {
+    drop(object.bind_mut());
+}
 
 #[gdextension]
 unsafe impl ExtensionLibrary for GodotMruby {

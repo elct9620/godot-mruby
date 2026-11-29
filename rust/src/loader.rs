@@ -26,8 +26,9 @@ pub fn register() {
 
 pub fn unregister() {
     if let Some(id) = LOADER.lock().unwrap().take() {
-        let loader = Gd::<ResourceFormatLoaderRubyScript>::from_instance_id(id);
+        let mut loader = Gd::<ResourceFormatLoaderRubyScript>::from_instance_id(id);
         ResourceLoader::singleton().remove_resource_format_loader(&loader);
+        crate::wait_for_calls(&mut loader);
     }
 }
 
