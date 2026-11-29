@@ -301,13 +301,13 @@ How a file's constants reach the Ruby that uses them without `require`: a realm'
 | When | Ruby uses the constant its path would spell |
 | Then | it raises `NameError`, since a template is no file of the game |
 
-## `RL-037` Reaching every file by name takes time in proportion to the files
+## `RL-037` Reaching a file by name reads that file alone
 
 | Step | Statement |
 | --- | --- |
 | Given | a project of library files spread over directories, and one twenty times its size |
 | When | Ruby reaches each file's constant by name in each project |
-| Then | the larger project takes at most twice twenty times as long |
+| Then | each project's files are listed as many times as the other's, and each file's source and declarations are read as many times |
 
 ## `RL-038` Giving nodes their scripts takes time in proportion to the files
 

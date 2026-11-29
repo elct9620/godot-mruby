@@ -1407,6 +1407,119 @@ mod tests {
         }
     }
 
+    const REACHER: &str = "res://reacher.rb";
+
+    // A project of `items` library files spread over directories, beside a
+    // file whose class reaches each of them by name, counting what the realm
+    // asks of it.
+    #[derive(Clone)]
+    struct Library {
+        items: usize,
+        asked: Arc<Mutex<Asked>>,
+    }
+
+    // How many times the files were listed, and each file's source and
+    // declarations read.
+    #[derive(Default)]
+    struct Asked {
+        listings: usize,
+        sources: HashMap<String, usize>,
+        declarations: HashMap<String, usize>,
+    }
+
+    impl Library {
+        fn new(items: usize) -> Self {
+            Self {
+                items,
+                asked: Arc::default(),
+            }
+        }
+
+        fn item_path(index: usize) -> String {
+            format!("res://library/shelf_{}/item_{index}.rb", index % 10)
+        }
+    }
+
+    impl Files for Library {
+        fn paths(&self) -> Vec<String> {
+            self.asked.lock().unwrap().listings += 1;
+            (0..self.items)
+                .map(Self::item_path)
+                .chain([REACHER.to_owned()])
+                .collect()
+        }
+
+        fn source_by_path(&self, path: &str) -> Result<String, String> {
+            *self
+                .asked
+                .lock()
+                .unwrap()
+                .sources
+                .entry(path.to_owned())
+                .or_default() += 1;
+            if path == REACHER {
+                return Ok(format!(
+                    "class Reacher\n  def self.reach(_)\n    {}.times {{ |index| \
+                     Library.const_get(\"Shelf#{{index % 10}}\").const_get(\"Item#{{index}}\") }}\n    \
+                     true\n  end\nend\n",
+                    self.items
+                ));
+            }
+            let (shelf, item) = path
+                .trim_end_matches(".rb")
+                .rsplit_once("/item_")
+                .and_then(|(shelf, item)| {
+                    Some((shelf.rsplit_once("shelf_")?.1.to_owned(), item.to_owned()))
+                })
+                .ok_or_else(|| format!("no file at {path}"))?;
+            Ok(format!(
+                "module Library\n  module Shelf{shelf}\n    class Item{item}\n    end\n  end\nend\n"
+            ))
+        }
+
+        fn declarations_by_path(&self, path: &str) -> Declarations {
+            *self
+                .asked
+                .lock()
+                .unwrap()
+                .declarations
+                .entry(path.to_owned())
+                .or_default() += 1;
+            Declarations::default()
+        }
+    }
+
+    // How many times a realm listed its files, and read one library file's
+    // source and declarations at most.
+    #[derive(Debug, PartialEq)]
+    struct Reads {
+        listings: usize,
+        most_sources: usize,
+        most_declarations: usize,
+    }
+
+    // What a game's realm over `library` read once its every file was
+    // reached by name.
+    fn count_reads(library: Library) -> Reads {
+        close();
+        let files = library.clone();
+        prepare(move || Realm::open(files.clone(), Silence, |_| Ok(())));
+        let reached = enter(|realm| realm.call::<_, bool>("Reacher", c"reach", [0_i64]));
+        assert_eq!(reached.map_err(|error| error.message), Ok(true));
+        let asked = library.asked.lock().unwrap();
+        let most_by_item = |reads: &HashMap<String, usize>| {
+            (0..library.items)
+                .map(|index| reads.get(&Library::item_path(index)).copied().unwrap_or(0))
+                .max()
+                .unwrap_or(0)
+        };
+        Reads {
+            listings: asked.listings,
+            most_sources: most_by_item(&asked.sources),
+            most_declarations: most_by_item(&asked.declarations),
+        }
+    }
+
     // The warnings a realm wrote.
     #[derive(Clone, Default)]
     struct Warnings(Arc<Mutex<Vec<String>>>);
@@ -1536,6 +1649,21 @@ mod tests {
         let ran = enter(|realm| realm.run(REFUSER));
 
         assert_eq!(format_frames(ran.err()), ["res://refuser.rb:2:"]);
+    }
+
+    // @behavior RL-037
+    #[test]
+    fn reaching_a_file_by_name_reads_that_file_alone() {
+        let _turn = TURN.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+
+        let small = count_reads(Library::new(20));
+        let large = count_reads(Library::new(400));
+
+        assert_eq!(small, large);
+        assert!(
+            small.most_sources >= 1,
+            "each file is read as it is reached: {small:?}"
+        );
     }
 
     // @behavior RL-039

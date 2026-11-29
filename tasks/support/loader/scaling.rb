@@ -8,11 +8,10 @@ module Godot
   module Loader
     # Plays the bench scene in a generated project and in one twenty times its
     # size, and holds what Ruby timed to growing with the files: a cost paid
-    # per file that itself grows with the project, such as walking every
-    # directory for each file, multiplies past the allowance. Reading a name
-    # the engine hands Ruby holds to the same time whatever the size, since
-    # the names the project gives the realm grow with it. Part of
-    # Loader.verify!.
+    # per node that itself grows with the project multiplies past the
+    # allowance. Reading a name the engine hands Ruby holds to the same time
+    # whatever the size, since the names the project gives the realm grow
+    # with it. Part of Loader.verify!.
     module Scaling
       SIZES = [20, 400].freeze
       # How far past the projects' size ratio the larger may go, for the
@@ -20,7 +19,7 @@ module Godot
       ALLOWANCE = 2
       # What Ruby timed that has to stay proportional to the files, and what
       # has to stay within the allowance of the smaller project's.
-      MEASURE_NAMES = %w[run_by_name attach].freeze
+      MEASURE_NAMES = %w[attach].freeze
       FLAT_MEASURE_NAMES = %w[name_get].freeze
       # How many times the projects are measured while one stays past the
       # allowance, so a run slowed once by a loaded machine is not read as
@@ -31,14 +30,8 @@ module Godot
 
       def verify!(project)
         measures = measure_fastest(project)
-        verify_reached!(measures)
         verify_attached!(measures)
         verify_name_read!(measures)
-      end
-
-      # @behavior RL-037
-      def verify_reached!(measures)
-        verify_proportional!("Reaching every file by name", measures.map { |measure| measure.fetch("run_by_name") })
       end
 
       # @behavior RL-038
