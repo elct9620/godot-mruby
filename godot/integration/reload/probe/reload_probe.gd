@@ -5,17 +5,24 @@ extends EditorPlugin
 # under them, and prints what each holds and answers after, and how many
 # connections the blocks the node's script connected left; then has the
 # placeholder's script export another property, and prints whether the
-# placeholder lists it. A GDScript drives it, since a Ruby probe would be
-# reloaded with the extension.
+# placeholder lists it. It reloads while the editor scans files it has not
+# seen, asking the language about each on another thread, as the editor
+# reloads after its scan begins when it regains focus. A GDScript drives it,
+# since a Ruby probe would be reloaded with the extension, and it ends the
+# editor once it has printed all and the scan is over.
 
 const EXTENSION := "res://addons/godot_mruby/godot_mruby.gdextension"
 const EMBER := "res://integration/reload/probe/ember.rb"
 const HEARTH := "res://integration/reload/probe/hearth.rb"
-const RELOAD_FRAME := 30
-const LOOK_FRAME := 40
-const RELIST_FRAME := 45
+const SCAN_FRAME := 30
+const SCANNED := "res://integration/reload/probe/scanned"
+const SCANNED_FILES := 3000
+const LOOK_FRAMES := 10
+const RELIST_FRAMES := 15
 
 var _frames := 0
+var _reload_frame := 0
+var _is_scan_started := false
 var _ember: Node2D
 var _hearth: Node2D
 
@@ -29,21 +36,21 @@ func _enter_tree() -> void:
 
 func _process(_delta: float) -> void:
 	_frames += 1
-	if _frames == RELOAD_FRAME:
+	if _frames < SCAN_FRAME:
+		return
+	if not _is_scan_started:
+		_is_scan_started = _scan_new_files()
+	elif _reload_frame == 0 and _is_scan_half_done_or_over():
+		_reload_frame = _frames
+		print("scanning as the extension reloads: ", _is_scanning())
 		print("extension reloaded: ", GDExtensionManager.reload_extension(EXTENSION))
-	elif _frames == LOOK_FRAME:
-		print(
-			"ember visibility connections: ",
-			_ember.get_signal_connection_list("visibility_changed").size()
-		)
-		print("ember renamed connections: ", _ember.get_signal_connection_list("renamed").size())
-		print("ember glow: ", _ember.get("glow"))
-		print("ember answers: ", _ember.call("kindle"))
-		print("hearth warmth: ", _hearth.get("warmth"))
-		_export_glow()
-	elif _frames == RELIST_FRAME:
+	elif _reload_frame > 0 and _frames == _reload_frame + LOOK_FRAMES:
+		_look()
+	elif _reload_frame > 0 and _frames == _reload_frame + RELIST_FRAMES:
 		var names := _hearth.get_property_list().map(func(property): return property["name"])
 		print("hearth lists glow: ", names.has("glow"))
+	elif _reload_frame > 0 and _frames > _reload_frame + RELIST_FRAMES and not _is_scanning():
+		get_tree().quit()
 
 
 func _node_of(path: String) -> Node2D:
@@ -59,3 +66,43 @@ func _export_glow() -> void:
 		"export :warmth, 1", "export :warmth, 1\n        export :glow, 2"
 	)
 	script.reload()
+
+
+# Writes files the editor has not seen and has it scan them, once it is not
+# scanning already, answering whether the scan began.
+func _scan_new_files() -> bool:
+	var filesystem := EditorInterface.get_resource_filesystem()
+	if filesystem.is_scanning():
+		return false
+	DirAccess.make_dir_recursive_absolute(SCANNED)
+	for index in SCANNED_FILES:
+		var file := FileAccess.open("%s/scanned_%d.rb" % [SCANNED, index], FileAccess.WRITE)
+		file.store_string("class Scanned%d < Godot::Node\nend\n" % index)
+	filesystem.scan()
+	return filesystem.is_scanning()
+
+
+func _look() -> void:
+	print(
+		"ember visibility connections: ",
+		_ember.get_signal_connection_list("visibility_changed").size()
+	)
+	print("ember renamed connections: ", _ember.get_signal_connection_list("renamed").size())
+	print("ember glow: ", _ember.get("glow"))
+	print("ember answers: ", _ember.call("kindle"))
+	print("hearth warmth: ", _hearth.get("warmth"))
+	_export_glow()
+
+
+# Whether the scan the probe began is past half of its files, so another
+# thread is asking the language about them as the extension reloads, or has
+# ended, which a machine too fast for the probe shows.
+func _is_scan_half_done_or_over() -> bool:
+	return (
+		not _is_scanning()
+		or EditorInterface.get_resource_filesystem().get_scanning_progress() >= 0.5
+	)
+
+
+func _is_scanning() -> bool:
+	return EditorInterface.get_resource_filesystem().is_scanning()

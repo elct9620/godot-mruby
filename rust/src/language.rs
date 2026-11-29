@@ -71,8 +71,12 @@ pub fn register() {
 
 pub fn unregister() {
     if let Some(id) = LANGUAGE.lock().unwrap().take() {
-        let language = Gd::<RubyLanguage>::from_instance_id(id);
+        let mut language = Gd::<RubyLanguage>::from_instance_id(id);
         Engine::singleton().unregister_script_language(&language);
+        // The editor's scan asks the language about each file on another
+        // thread, outside the lock Godot unregisters it under, so a call
+        // may still be running: the mutable bind waits for it to end.
+        drop(language.bind_mut());
         language.free();
     }
 }

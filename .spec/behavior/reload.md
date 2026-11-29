@@ -268,3 +268,15 @@ A changed source naming another superclass makes its class afresh, as Zeitwerk l
 | Given | in the editor, an object a Ruby block was connected to a signal of through a `Godot::Signal`'s `connect` |
 | When | the extension reloads |
 | Then | the signal lists no connection to the block |
+
+## `RF-028` The extension reloads cleanly while the editor's scan asks the language about files
+
+| Attribute | Value |
+| --- | --- |
+| relates | `RF-020` |
+
+| Step | Statement |
+| --- | --- |
+| Given | in the editor, a scan of files it has not seen, past half of them, asking the language about each on another thread |
+| When | the extension reloads |
+| Then | the reload unregisters the extension's classes without a panic, so the library loaded next registers them anew |

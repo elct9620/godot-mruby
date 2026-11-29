@@ -7,7 +7,9 @@ module Godot
   # connected. Part of Godot.verify!.
   module Reload
     PROBE = File.join("integration", "reload", "probe")
-    FRAMES = "60"
+    # The frames the editor may run before it is ended as hung: the probe
+    # ends it itself, after a scan of thousands of files.
+    FRAMES = "1500"
     RELOAD_LINE = "extension reloaded: 0"
     GLOW_LINE = "ember glow: 9"
     ANSWER_LINE = "ember answers: kindled at 9"
@@ -17,6 +19,10 @@ module Godot
     RELIST_LINE = "hearth lists glow: true"
     CONNECT_LINE = "ember visibility connections: 0"
     SIGNAL_CONNECT_LINE = "ember renamed connections: 0"
+    # What Godot prints when the library loaded next registers a class the
+    # one before never unregistered.
+    REREGISTER_LINE = "which appears to be already registered"
+    SCANNING_LINE = "scanning as the extension reloads: true"
 
     module_function
 
@@ -25,12 +31,21 @@ module Godot
         output, = Godot.run_editor_frames(copy, FRAMES)
         raise "The editor did not reload the extension:\n#{output}" unless output.include?(RELOAD_LINE)
 
+        verify_reloaded_cleanly!(output)
         verify_remade!(output)
         verify_placeholder_kept!(output)
         verify_placeholder_relisted!(output)
         verify_disconnected!(output)
         verify_signal_disconnected!(output)
       end
+    end
+
+    # @behavior RF-028
+    def verify_reloaded_cleanly!(output)
+      raise "The probe's scan ended before the extension reloaded:\n#{output}" unless output.include?(SCANNING_LINE)
+      return unless output.include?(REREGISTER_LINE)
+
+      raise "The extension's classes stayed registered across a reload during the editor's scan:\n#{output}"
     end
 
     # What the tool script's node is after the reload: a new object holding
