@@ -34,7 +34,6 @@ module Godot
         end
       end
 
-      # @behavior RF-028
       def verify_reloaded_cleanly!(output)
         raise "The extension did not reload while the probe's scan ran:\n#{output}" unless output.match?(RELOADS_LINE)
         return unless output.include?(REREGISTER_LINE)
