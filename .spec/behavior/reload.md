@@ -8,6 +8,7 @@ A changed source naming another superclass makes its class afresh, as Zeitwerk l
 
 - An object another object held from before its class was made afresh stays an object of the old class, as a stale reference does after Zeitwerk reloads.
 - The extension reloading in the editor ends the realm, so a node's new object keeps only what its exports held; what `_ready` set up is made again in `_notification`, as a godot-rust class is told.
+- On Windows, which unloads the old library, the extension reloading while the editor's scan asks the language about a file can crash the editor: the scan's thread may still be returning through the old library's code, which Godot runs outside the lock it unregisters the language under.
 - Only a block connected by calling `connect` itself is disconnected as the extension reloads; one connected through a call by name, such as `call(:connect)`, or wrapped by `bind` is not, as godot-rust disconnects only what its own `connect` made.
 
 ## Includes
@@ -277,6 +278,6 @@ A changed source naming another superclass makes its class afresh, as Zeitwerk l
 
 | Step | Statement |
 | --- | --- |
-| Given | in the editor, a scan of files it has not seen, past half of them, asking the language about each on another thread |
+| Given | in the editor on a platform that keeps the old library loaded, a scan of files it has not seen, past half of them, asking the language about each on another thread |
 | When | the extension reloads |
 | Then | the reload unregisters the extension's classes without a panic, so the library loaded next registers them anew |

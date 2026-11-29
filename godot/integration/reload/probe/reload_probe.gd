@@ -7,7 +7,9 @@ extends EditorPlugin
 # placeholder's script export another property, and prints whether the
 # placeholder lists it. It reloads while the editor scans files it has not
 # seen, asking the language about each on another thread, as the editor
-# reloads after its scan begins when it regains focus. A GDScript drives it,
+# reloads after its scan begins when it regains focus; on Windows, which
+# unloads the old library while that thread may still return through it,
+# it reloads once the scan is over. A GDScript drives it,
 # since a Ruby probe would be reloaded with the extension, and it ends the
 # editor once it has printed all and the scan is over.
 
@@ -96,8 +98,11 @@ func _look() -> void:
 
 # Whether the scan the probe began is past half of its files, so another
 # thread is asking the language about them as the extension reloads, or has
-# ended, which a machine too fast for the probe shows.
+# ended, which a machine too fast for the probe shows. On Windows only its
+# end is waited for, since the library unloads under that thread there.
 func _is_scan_half_done_or_over() -> bool:
+	if OS.get_name() == "Windows":
+		return not _is_scanning()
 	return (
 		not _is_scanning()
 		or EditorInterface.get_resource_filesystem().get_scanning_progress() >= 0.5

@@ -22,7 +22,10 @@ module Godot
     # What Godot prints when the library loaded next registers a class the
     # one before never unregistered.
     REREGISTER_LINE = "which appears to be already registered"
-    SCANNING_LINE = "scanning as the extension reloads: true"
+    # Whether the probe's scan is running as the extension reloads: on
+    # Windows, which unloads the old library under the scan's thread, the
+    # probe waits for the scan to end.
+    SCANNING_LINE = "scanning as the extension reloads: %s"
 
     module_function
 
@@ -42,7 +45,9 @@ module Godot
 
     # @behavior RF-028
     def verify_reloaded_cleanly!(output)
-      raise "The probe's scan ended before the extension reloaded:\n#{output}" unless output.include?(SCANNING_LINE)
+      unless output.include?(format(SCANNING_LINE, !Gem.win_platform?))
+        raise "The probe's scan did not run as it should while the extension reloaded:\n#{output}"
+      end
       return unless output.include?(REREGISTER_LINE)
 
       raise "The extension's classes stayed registered across a reload during the editor's scan:\n#{output}"
