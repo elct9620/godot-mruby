@@ -411,6 +411,7 @@ body(&Realm)
   │  call(receiver, method, args) a constant's method
   │  build(path, key, make, args) an object of a file's class, held by key
   │  send(key, method, args)      a held object's method
+  │  send_awaiting(key, method, args)  the same, where it may await
   ▼
 a Rust value, or a RubyError ──► RubyError::write, at its Ruby line
 ```

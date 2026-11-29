@@ -684,6 +684,20 @@ impl Realm {
 }
 ```
 
+## `Realm::send_awaiting`
+
+Calls a method on the object a key holds as `Realm::send` does, but in a fiber of its own where it may await, answering what it returned at once or a Signal emitted once it ends; what it answers is reported under the method's own name.
+
+| Attribute | Value |
+| --- | --- |
+| internal | yes |
+
+```rust
+impl Realm {
+    pub fn send_awaiting<A: IntoValue, R: TryConvert>(&self, key: Key, method: &str, args: impl IntoIterator<Item = A>) -> Result<R, RubyError> {}
+}
+```
+
 ## `RubyError`
 
 Why Ruby could not do what it was asked, read out of the realm as a value so a component writes it to the log.

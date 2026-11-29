@@ -597,7 +597,7 @@ module Godot
       raise TypeError, "can't #{verb} #{self.class}" unless self.class.instance_variable_get(:@engine_class) == true
     end
 
-    # Runs the method `method`, which calls `await`, as Godot calls it.
+    # Runs the method `method`, which may await, as Godot calls it.
     def __call_awaiting__(method, *args)
       Coroutine.run { __send__(method, *args) }
     end
@@ -1088,8 +1088,8 @@ end
   callable.class_eval do
     private
 
-    def __call_awaiting__(*args)
-      Godot::Coroutine.run { call(*args) }
+    def __call_awaiting__(method, *args)
+      Godot::Coroutine.run { __send__(method, *args) }
     end
   end
 end

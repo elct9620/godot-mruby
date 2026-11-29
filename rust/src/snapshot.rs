@@ -694,6 +694,12 @@ impl Snapshot {
             .map_or(&[], |class| class.methods.as_slice())
     }
 
+    /// Whether the snapshot has the class of the file at `path`, which it
+    /// has once the file has run.
+    pub fn has_class(&self, path: &str) -> bool {
+        self.classes.contains_key(path)
+    }
+
     /// Whether the class of the file at `path` has a method of that name of
     /// its own.
     pub fn has_method(&self, path: &str, name: &str) -> bool {

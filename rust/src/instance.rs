@@ -101,12 +101,17 @@ impl Methods {
 }
 
 impl MethodTable {
+    // Before the class's file has run, no snapshot has what its methods and
+    // its modules' methods call, so each method is taken to await: the first
+    // call runs the file, and the snapshot it publishes rebuilds the table.
     fn new(lineage: &Lineage, snapshot: Arc<Snapshot>) -> Self {
+        let has_run = lineage.has_run(&snapshot);
         let methods = lineage
             .collect_methods(&snapshot)
             .into_iter()
             .map(|name| {
-                let method = (Arc::from(name), snapshot.is_awaiting(name));
+                let is_awaiting = !has_run || snapshot.is_awaiting(name);
+                let method = (Arc::from(name), is_awaiting);
                 (StringName::from(name), method)
             })
             .collect();
@@ -427,11 +432,29 @@ impl Caller {
     // Calls `method` on the node's Ruby object; an exception is reported and
     // answers null, as a callback that returned nothing does.
     fn send(&self, method: &str, args: &[&Variant]) -> Variant {
+        self.answer(args, |realm, key, args| realm.send(key, method, args))
+    }
+
+    // Calls `method` as `send` does, in a fiber of its own where it may
+    // await.
+    fn send_awaiting(&self, method: &str, args: &[&Variant]) -> Variant {
+        self.answer(args, |realm, key, args| {
+            realm.send_awaiting(key, method, args)
+        })
+    }
+
+    // What `call` answers with `args` on the node's Ruby object, built first
+    // when it has none.
+    fn answer(
+        &self,
+        args: &[&Variant],
+        call: impl FnOnce(&Realm, Key, SmallVec<[RubyCrossing; 4]>) -> Result<EngineCrossing, RubyError>,
+    ) -> Variant {
         let Some(key) = self.ensure_object() else {
             return Variant::nil();
         };
-        let args: SmallVec<[_; 4]> = args.iter().map(|arg| RubyCrossing(arg)).collect();
-        realm::enter(|realm| realm.send::<_, EngineCrossing>(key, method, args))
+        let args = args.iter().map(|arg| RubyCrossing(arg)).collect();
+        realm::enter(|realm| call(realm, key, args))
             .map(|EngineCrossing(answer)| answer)
             .unwrap_or_else(|failed: RubyError| {
                 failed.write(&GodotLog);
@@ -1001,10 +1024,7 @@ unsafe extern "C" fn call(
         // it waits for resumes; while it waits, Godot gets a signal emitted
         // once it ends, as it gets a GDScript coroutine's state.
         let answered = if is_awaiting {
-            let name = StringName::from(&*method).to_variant();
-            let arguments: SmallVec<[&Variant; 4]> =
-                std::iter::once(&name).chain(args.iter().copied()).collect();
-            caller.send("__call_awaiting__", &arguments)
+            caller.send_awaiting(&method, args)
         } else {
             caller.send(&method, args)
         };

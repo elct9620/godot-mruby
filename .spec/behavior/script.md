@@ -937,3 +937,17 @@ How a `.rb` file attached to a node comes to run, and where what it prints goes.
 | Given | an object of a Ruby class defining a method on `self` |
 | When | GDScript calls that method on the object, as it may call a static function on an instance |
 | Then | it gets what the class's method answered |
+
+## `RS-110` The first method Godot calls may await before the node's file has run
+
+| Attribute | Value |
+| --- | --- |
+| refines | `RS-094` |
+| relates | `RS-099` |
+
+| Step | Statement |
+| --- | --- |
+| Given | a node whose file has not run, so Godot's first call builds its object |
+| Given | the method Godot calls first awaits a signal, itself or through a method of a module whose file has not run either |
+| When | Godot calls that method, and then the signal is emitted |
+| Then | the method runs on from its `await`, as a GDScript `_ready` may await |

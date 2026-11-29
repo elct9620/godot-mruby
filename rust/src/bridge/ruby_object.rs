@@ -31,7 +31,7 @@ pub fn make_callable(key: Key, name: String) -> Callable {
 
 fn call(hold: &Hold, args: &[&Variant]) -> Variant {
     let args: Vec<_> = args.iter().map(|arg| RubyCrossing(arg)).collect();
-    realm::enter(|realm| realm.send::<_, EngineCrossing>(hold.0, "__call_awaiting__", args))
+    realm::enter(|realm| realm.send_awaiting::<_, EngineCrossing>(hold.0, "call", args))
         .map(|EngineCrossing(answer)| answer)
         .unwrap_or_else(|failed| {
             failed.write(&GodotLog);

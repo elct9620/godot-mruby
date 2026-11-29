@@ -1016,17 +1016,41 @@ impl Realm {
             .into_iter()
             .map(|arg| arg.into_value(&self.mrb))
             .collect();
-        let answer = self.run_as(Origin::Call, || {
+        let answer = self.funcall(key, method, &args)?;
+        self.to_rust(answer, || format!("#{method}"))
+    }
+
+    /// Calls `method` as `send` does, but in a fiber of its own where it may
+    /// await, as `__call_awaiting__` runs it; what it answers is reported
+    /// under its own name.
+    pub fn send_awaiting<A: IntoValue, R: TryConvert>(
+        &self,
+        key: Key,
+        method: &str,
+        args: impl IntoIterator<Item = A>,
+    ) -> Result<R, RubyError> {
+        let _scope = self.mrb.arena_scope();
+        let name = symbol_by_name(&self.mrb, method)
+            .map_err(|error| RubyError::from_error(&self.mrb, None, &error))?;
+        let args: SmallVec<[Value; 4]> = std::iter::once(name.as_value())
+            .chain(args.into_iter().map(|arg| arg.into_value(&self.mrb)))
+            .collect();
+        let answer = self.funcall(key, "__call_awaiting__", &args)?;
+        self.to_rust(answer, || format!("#{method}"))
+    }
+
+    // Calls `method` with `args` on the object `key` holds, as Rust calls it.
+    fn funcall(&self, key: Key, method: &str, args: &[Value]) -> Result<Value, RubyError> {
+        self.run_as(Origin::Call, || {
             bookkeeping(&self.mrb)
                 .registry
                 .object_by_key(&self.mrb, key)
                 .and_then(|object| {
                     let method = symbol_by_name(&self.mrb, method)?;
-                    object.funcall(&self.mrb, method, args.as_slice())
+                    object.funcall(&self.mrb, method, args)
                 })
                 .map_err(|error| RubyError::from_error(&self.mrb, None, &error))
-        })?;
-        self.to_rust(answer, || format!("#{method}"))
+        })
     }
 
     // Runs `ruby`, which Rust starts; it is the outermost Ruby when none runs.

@@ -173,6 +173,11 @@ impl<'a> Lineage<'a> {
             .collect()
     }
 
+    /// Whether the class's own file has run, as `snapshot` has it.
+    pub fn has_run(&self, snapshot: &Snapshot) -> bool {
+        snapshot.has_class(&self.path)
+    }
+
     /// Whether a file of the lineage defines the method `name`, as its source
     /// writes it or as its class defined it while it ran.
     pub fn has_method(&self, snapshot: &Snapshot, name: &str) -> bool {
