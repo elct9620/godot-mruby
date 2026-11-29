@@ -8,8 +8,8 @@ module Godot
   module Reload
     PROBE = File.join("integration", "reload", "probe")
     # The frames the editor may run before it is ended as hung: the probe
-    # ends it itself, after a scan of thousands of files.
-    FRAMES = "1500"
+    # ends it itself once it has printed all.
+    FRAMES = "300"
     RELOAD_LINE = "extension reloaded: 0"
     GLOW_LINE = "ember glow: 9"
     ANSWER_LINE = "ember answers: kindled at 9"
@@ -19,13 +19,6 @@ module Godot
     RELIST_LINE = "hearth lists glow: true"
     CONNECT_LINE = "ember visibility connections: 0"
     SIGNAL_CONNECT_LINE = "ember renamed connections: 0"
-    # What Godot prints when the library loaded next registers a class the
-    # one before never unregistered.
-    REREGISTER_LINE = "which appears to be already registered"
-    # Whether the probe's scan is running as the extension reloads: on
-    # Windows, which unloads the old library under the scan's thread, the
-    # probe scans nothing and reloads while the editor is not scanning.
-    SCANNING_LINE = "scanning as the extension reloads: %s"
 
     module_function
 
@@ -34,23 +27,12 @@ module Godot
         output, = Godot.run_editor_frames(copy, FRAMES)
         raise "The editor did not reload the extension:\n#{output}" unless output.include?(RELOAD_LINE)
 
-        verify_reloaded_cleanly!(output)
         verify_remade!(output)
         verify_placeholder_kept!(output)
         verify_placeholder_relisted!(output)
         verify_disconnected!(output)
         verify_signal_disconnected!(output)
       end
-    end
-
-    # @behavior RF-028
-    def verify_reloaded_cleanly!(output)
-      unless output.include?(format(SCANNING_LINE, !Gem.win_platform?))
-        raise "The probe's scan did not run as it should while the extension reloaded:\n#{output}"
-      end
-      return unless output.include?(REREGISTER_LINE)
-
-      raise "The extension's classes stayed registered across a reload during the editor's scan:\n#{output}"
     end
 
     # What the tool script's node is after the reload: a new object holding

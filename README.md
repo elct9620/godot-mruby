@@ -127,6 +127,7 @@ bundle install
 bundle exec rake beni:build       # fetch and build mruby into vendor/
 bundle exec rake extension:build  # build the extension into the addon
 bundle exec rake                  # lint, build, then godot:verify
+bundle exec rake stress           # raise the chance of the races no check makes happen
 ```
 
 [`docs/architecture.md`](docs/architecture.md) lays out how the parts fit, and [`.spec/`](.spec/) holds what each part promises.

@@ -15,6 +15,7 @@ A changed source naming another superclass makes its class afresh, as Zeitwerk l
 
 - `godot/test/unit/reload/**/*_test.rb`
 - `tasks/support/reload.rb`
+- `tasks/support/stress/reload.rb`
 
 ## `RF-001` A node script reports the engine class the file it extends now reaches
 
@@ -278,6 +279,6 @@ A changed source naming another superclass makes its class afresh, as Zeitwerk l
 
 | Step | Statement |
 | --- | --- |
-| Given | in the editor on a platform that keeps the old library loaded, a scan of files it has not seen, past half of them, asking the language about each on another thread |
-| When | the extension reloads |
+| Given | in the editor on a platform that keeps the old library loaded, a scan of files it has not seen, asking the language about each on another thread |
+| When | the extension reloads while the scan runs |
 | Then | the reload unregisters the extension's classes without a panic, so the library loaded next registers them anew |

@@ -17,6 +17,7 @@ The full source layout, and how the parts fit together, is in `docs/architecture
 | `godot/test/unit/` | Ruby unit tests, one directory per `.spec/behavior` file they claim, with the files they load by name beside them |
 | `godot/test/e2e/` | Ruby tests playing the game in `godot/src/` to its end |
 | `godot/integration/` | What only a log or a run's outcome shows, one directory per `.spec/behavior` file, read by `tasks/support/` |
+| `godot/stress/` | What raises the chance of a race no check can make happen, read by `tasks/support/stress/`, run by `rake stress` and never in CI |
 | `build_config/mruby.rb` | mruby build config (host + x86_64 cross build) |
 | `.github/workflows/pipeline.yml` | Reusable check → build → package → integration → publish, with a bench beside compared with main's; `ci.yml` calls it |
 
@@ -33,6 +34,7 @@ godot --headless --path godot res://addons/godot_mruby/runner.tscn -- --dir res:
 bundle exec rake extension:dist          # the libraries this platform ships (PROFILE=release|debug; macOS: lipo universal)
 bundle exec rake addon:package           # zip the addon with every platform's library and third-party licenses
 bundle exec rake bench                   # time a game's Ruby beside GDScript; read it on a release build
+bundle exec rake stress                  # raise the chance of the races no check makes happen; not in CI
 bundle exec rake addon:verify            # install the zip into a copy of godot/ and run godot:verify's checks on it
 bundle exec rake addon:release           # install the zip likewise and run godot:release's checks on it
 bundle exec rake                         # rubocop + extension:build + godot:verify
@@ -52,7 +54,7 @@ sumi fmt                                 # write .spec/ in sumi's form (--check 
 - `godot/.godot/extension_list.cfg` is committed so Godot loads the addon at startup; an editor that first discovers it and quits at once crashes (godotengine/godot#111048).
 - The native library's file names are shared by `godot_mruby.gdextension` and `tasks/support/extension.rb`; change both together.
 - The mruby build names are shared by `build_config/mruby.rb` and `tasks/support/mruby_build.rb`; change both together.
-- A scenario is claimed where its outcome is observed: a Ruby test under `godot/test/unit/<spec>/` or, playing the game, `godot/test/e2e/`; or, when only a log or a run's outcome shows it, a check in `tasks/support/<spec>` reading `godot/integration/<spec>/`; or, when only the extension's own code reaches it, a Rust test beside that code; or, when a dependency must keep it, a Rust test under `rust/tests/`; a fixture claims nothing.
+- A scenario is claimed where its outcome is observed: a Ruby test under `godot/test/unit/<spec>/` or, playing the game, `godot/test/e2e/`; or, when only a log or a run's outcome shows it, a check in `tasks/support/<spec>` reading `godot/integration/<spec>/`; or, when only the extension's own code reaches it, a Rust test beside that code; or, when a dependency must keep it, a Rust test under `rust/tests/`; or, when only chance makes it happen, a stress check in `tasks/support/stress/` reading `godot/stress/<spec>/`, which no CI run gates on; a fixture claims nothing.
 - Name code, files and fixtures as `docs/convention.md` chapter 1 lays out; check a sibling's pattern against it before joining it.
 - Put task logic in `tasks/support/` (the only Ruby RuboCop checks) and keep `.rake` files as thin glue.
 - `beni:build` hands every run to mruby's rake, which rebuilds what a changed `build_config/mruby.rb` touches.
