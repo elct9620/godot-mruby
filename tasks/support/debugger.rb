@@ -1,9 +1,12 @@
 # frozen_string_literal: true
 
+require_relative "debugger/inspection"
+
 module Godot
   # Runs the debugger scene under Godot's command-line debugger, which takes
   # the commands typed at each break from standard input, and reads where it
-  # breaks. Part of Godot.verify!.
+  # breaks, and, through Inspection, what a stop lists. Part of
+  # Godot.verify!.
   #
   # Each command is typed once the debugger asks for it: on Windows a read
   # takes all the input waiting, so commands typed at once read as one.
@@ -11,7 +14,6 @@ module Godot
     SCENE = "res://integration/debugger/debugger.tscn"
     SCRIPT = "res://integration/debugger/stepper.rb"
     TALLY = "res://integration/debugger/tally.rb"
-    SPECIMEN = "res://integration/debugger/specimen.rb"
     # A break that nothing expected quits the game rather than waiting on
     # input that never comes.
     QUIT = "q"
@@ -33,18 +35,6 @@ module Godot
     # A breakpoint in another file than the one the callback starts in.
     ELSEWHERE = { breakpoint: "#{TALLY}:11", commands: %w[c], places: ["#{TALLY}:11"] }.freeze
     END_LINE = "stepped to 3"
-    # A break in a block of a method called by an alias, its stack listed,
-    # then its locals.
-    INSPECTION = { breakpoint: "#{SPECIMEN}:20", commands: %w[bt lv c] }.freeze
-    # The stack at that break: the block, then the method it runs in, each in
-    # the method's name, then the callback.
-    NAMED_STACK = ["*Frame 0 - #{SPECIMEN}:20 in function 'survey'",
-                   " Frame 1 - #{SPECIMEN}:19 in function 'survey'",
-                   " Frame 2 - #{SPECIMEN}:8 in function '_ready'"].freeze
-    # The block's locals, its numbered parameter first, then the method's,
-    # each value a stop reads shown as it is and the node as unreadable.
-    LOCALS = ["_1: 3", "count: 3", "ratio: 0.5", "label: crate", "kind: wooden", "sealed: true",
-              "nothing: <null>", "owner: (unreadable at a stop)"].freeze
 
     module_function
 
@@ -53,33 +43,15 @@ module Godot
       verify_step_over!(project)
       verify_elsewhere!(project)
       verify_loading!(project)
-      verify_inspection!(project)
+      Inspection.verify!(project)
     end
 
     # @behavior SA-001 SA-002 SA-003 SA-005 SA-007
     def verify_steps!(project)
       lines = debug(project, STEPS)
-      return if breaks(lines) == STEPS[:places] && stacked?(lines) && lines.last(1) == [END_LINE]
+      return if breaks(lines) == STEPS[:places] && Inspection.stacked?(lines, STACK) && lines.last(1) == [END_LINE]
 
       raise "The debugger did not break at #{STEPS[:places]} and run on:\n#{lines.join("\n")}"
-    end
-
-    # @behavior SA-004
-    def stacked?(lines)
-      lines.each_cons(STACK.size + 1).any? { |*frames, after| frames == STACK && !after.include?("Frame") }
-    end
-
-    # @behavior SA-011 SA-012
-    def verify_inspection!(project)
-      lines = debug(project, INSPECTION)
-      return if follows?(lines, NAMED_STACK) && follows?(lines, LOCALS)
-
-      raise "The debugger did not name the stack and locals at #{INSPECTION[:breakpoint]}:\n#{lines.join("\n")}"
-    end
-
-    # Whether `lines` holds `expected`, one line after another.
-    def follows?(lines, expected)
-      lines.each_cons(expected.size).include?(expected)
     end
 
     # @behavior SA-006

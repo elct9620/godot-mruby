@@ -9,12 +9,15 @@ How a game run under Godot's debugger stops its Ruby: at a breakpoint, and line 
 - A stop shows no members or globals and evaluates no expression.
 - A step into a method that takes arguments stops at its `def` line, where mruby takes them in, before its body.
 - A one-line block or loop stops once on its line, not at each pass.
+- A stop in a fiber lists the fiber's own frames, not the ones that resumed it.
+- A fiber's block is named for no method, and a stop in a method it calls lists no frame for it.
 
 ## Includes
 
 - `rust/src/debugger.rs`
 - `rust/src/realm/debugger.rs`
 - `tasks/support/debugger.rb`
+- `tasks/support/debugger/inspection.rb`
 
 ## `SA-001` A breakpoint stops the Ruby at its line
 
@@ -127,3 +130,15 @@ How a game run under Godot's debugger stops its Ruby: at a breakpoint, and line 
 | Given | the debugger stopped in a block taking a numbered parameter, in a method holding a local of each kind a stop reads and a node |
 | When | the debugger lists the locals |
 | Then | it lists the block's parameter, then each of the method's locals with its value, and the node as unreadable |
+
+## `SA-013` A stop in a fiber's block lists the block's frame
+
+| Attribute | Value |
+| --- | --- |
+| relates | `SA-004` |
+
+| Step | Statement |
+| --- | --- |
+| Given | the debugger stopped in a block a callback runs with `Fiber.new` |
+| When | the debugger lists the stack |
+| Then | it lists the block's line, and no other frame |

@@ -191,8 +191,9 @@ fn is_stopping(debugger: &impl Debugger, entered: i32, line: u32, file: &str) ->
 
 // The frames of the running fiber that stand at a line, nearest first, as a
 // backtrace keeps them, each with what its method and variables are named.
-// Under a call from Rust, the outermost frame is the top level of the last
-// file run, which finished, so it is left out.
+// Under a call from Rust, an outermost frame below the running one is the
+// top level of the last file run, which finished, so it is left out; a
+// fiber's block running a line is the outermost frame and the running one.
 fn collect_stack(
     inspector: DebugInspector<'_>,
     outermost: &Outermost,
@@ -202,7 +203,7 @@ fn collect_stack(
     let under_call = matches!(outermost.get(), Some(Origin::Call));
     let count = inspector.frame_depth(0).map_or(0, |depth| depth + 1);
     let mut frames: Vec<Frame> = (0..count)
-        .filter(|&index| !(under_call && index + 1 == count))
+        .filter(|&index| !(under_call && index > 0 && index + 1 == count))
         .filter_map(|index| read_frame(inspector, index, &names))
         .collect();
     leave_out_extension_frames(&mut frames, |frame| &frame.location);
