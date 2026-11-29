@@ -205,7 +205,8 @@ fn is_stopping(debugger: &impl Debugger, entered: i32, line: u32, file: &str) ->
 
 // The frames of the running fiber that stand at a line, nearest first, as a
 // backtrace keeps them, each with what its method and variables are named.
-// The top level of the last file run, which finished, is left out.
+// The top level of the last file run, which finished, is left out; it lies
+// only in the root fiber, as another fiber starts with its block.
 fn collect_stack(
     inspector: DebugInspector<'_>,
     outermost: &Outermost,
@@ -213,7 +214,7 @@ fn collect_stack(
 ) -> Vec<Frame> {
     let names = names.0.lock().unwrap_or_else(PoisonError::into_inner);
     let count = inspector.frame_depth(0).map_or(0, |depth| depth + 1);
-    let has_finished_frame = outermost.has_finished_frame(count);
+    let has_finished_frame = inspector.is_root_fiber() && outermost.has_finished_frame(count);
     let mut frames: Vec<Frame> = (0..count)
         .filter(|&index| !(has_finished_frame && index + 1 == count))
         .filter_map(|index| read_frame(inspector, index, &names))

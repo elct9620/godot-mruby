@@ -23,12 +23,18 @@ module Godot
       # which a fiber's first frame names for no method.
       FIBER = { breakpoint: "#{SPINNER}:8", commands: %w[bt c] }.freeze
       FIBER_STACK = ["*Frame 0 - #{SPINNER}:8 in function ''"].freeze
+      # A break in a method the fiber's block calls, its stack listed: the
+      # method, then the block it was called from.
+      FIBER_CALL = { breakpoint: "#{SPINNER}:15", commands: %w[bt c] }.freeze
+      FIBER_CALL_STACK = ["*Frame 0 - #{SPINNER}:15 in function 'spin'",
+                          " Frame 1 - #{SPINNER}:9 in function ''"].freeze
 
       module_function
 
       def verify!(project)
         verify_named!(project)
         verify_fiber!(project)
+        verify_fiber_call!(project)
       end
 
       # @behavior SA-011 SA-012
@@ -47,10 +53,18 @@ module Godot
         raise "The debugger did not list the fiber's block at #{FIBER[:breakpoint]}:\n#{lines.join("\n")}"
       end
 
-      # Whether `lines` lists `stack` and no frame after it.
+      # @behavior SA-014
+      def verify_fiber_call!(project)
+        lines = Debugger.debug(project, FIBER_CALL)
+        return if stacked?(lines, FIBER_CALL_STACK)
+
+        raise "The debugger did not list the fiber's block below #{FIBER_CALL[:breakpoint]}:\n#{lines.join("\n")}"
+      end
+
+      # Whether `lines` lists `stack` and no frame after it, at their end too.
       # @behavior SA-004
       def stacked?(lines, stack)
-        lines.each_cons(stack.size + 1).any? { |*frames, after| frames == stack && !after.include?("Frame") }
+        (lines + [""]).each_cons(stack.size + 1).any? { |*frames, after| frames == stack && !after.include?("Frame") }
       end
 
       # Whether `lines` holds `expected`, one line after another.
