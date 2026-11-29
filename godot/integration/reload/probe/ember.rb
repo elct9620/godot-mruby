@@ -1,5 +1,6 @@
 # A tool script, whose node keeps its exported value, answers a call and is
-# told of the reload once the extension reloads under it.
+# told of the reload once the extension reloads under it, and whose blocks
+# connected to its node's signals are disconnected before.
 module Integration
   module Reload
     module Probe
@@ -10,6 +11,8 @@ module Integration
 
         def _ready
           puts "the ember is ready"
+          connect(:visibility_changed, proc { puts "the ember's visibility changed" })
+          Godot::Signal.new(self, :renamed).connect(proc { puts "the ember was renamed" })
         end
 
         def _notification(what)

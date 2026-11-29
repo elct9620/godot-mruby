@@ -20,6 +20,8 @@ use crate::{compiler, log, realm};
 
 mod bound_member;
 mod bound_method;
+#[cfg(feature = "editor")]
+mod connections;
 mod declaration;
 mod member_writes;
 mod object;
@@ -31,6 +33,8 @@ mod value_type;
 
 #[cfg(feature = "editor")]
 pub use bound_method::{find_method_declarer, is_string_name_member};
+#[cfg(feature = "editor")]
+pub use connections::disconnect_blocks;
 pub use member_writes::rewrite as rewrite_member_writes;
 pub use object::{Owner, derive_object_key, release_collected};
 pub use value::{EngineCrossing, RubyCrossing};

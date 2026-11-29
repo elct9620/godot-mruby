@@ -106,7 +106,10 @@ unsafe impl ExtensionLibrary for GodotMruby {
     fn on_stage_deinit(stage: InitStage) {
         if stage == InitStage::Scene {
             #[cfg(feature = "editor")]
-            script::extension_reload::detach_scripts();
+            if script::extension_reload::is_reloading() {
+                script::extension_reload::detach_scripts();
+                bridge::disconnect_blocks();
+            }
             saver::unregister();
             loader::unregister();
             language::unregister();

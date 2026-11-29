@@ -2,7 +2,8 @@
 extends EditorPlugin
 
 # Gives a tool script's node and a placeholder values, reloads the extension
-# under them, and prints what each holds and answers after; then has the
+# under them, and prints what each holds and answers after, and how many
+# connections the blocks the node's script connected left; then has the
 # placeholder's script export another property, and prints whether the
 # placeholder lists it. A GDScript drives it, since a Ruby probe would be
 # reloaded with the extension.
@@ -31,6 +32,11 @@ func _process(_delta: float) -> void:
 	if _frames == RELOAD_FRAME:
 		print("extension reloaded: ", GDExtensionManager.reload_extension(EXTENSION))
 	elif _frames == LOOK_FRAME:
+		print(
+			"ember visibility connections: ",
+			_ember.get_signal_connection_list("visibility_changed").size()
+		)
+		print("ember renamed connections: ", _ember.get_signal_connection_list("renamed").size())
 		print("ember glow: ", _ember.get("glow"))
 		print("ember answers: ", _ember.call("kindle"))
 		print("hearth warmth: ", _hearth.get("warmth"))

@@ -8,6 +8,7 @@ A changed source naming another superclass makes its class afresh, as Zeitwerk l
 
 - An object another object held from before its class was made afresh stays an object of the old class, as a stale reference does after Zeitwerk reloads.
 - The extension reloading in the editor ends the realm, so a node's new object keeps only what its exports held; what `_ready` set up is made again in `_notification`, as a godot-rust class is told.
+- Only a block connected by calling `connect` itself is disconnected as the extension reloads; one connected through a call by name, such as `call(:connect)`, or wrapped by `bind` is not, as godot-rust disconnects only what its own `connect` made.
 
 ## Includes
 
@@ -247,3 +248,23 @@ A changed source naming another superclass makes its class afresh, as Zeitwerk l
 | Given | the script's source Godot holds, changed after the reload to export another property |
 | When | the script is reloaded and a frame passes |
 | Then | the placeholder lists the property |
+
+## `RF-026` A signal's connection to a Ruby block is gone once the extension reloads
+
+| Step | Statement |
+| --- | --- |
+| Given | in the editor, an object a Ruby block was connected to a signal of through the object's `connect` |
+| When | the extension reloads |
+| Then | the signal lists no connection to the block, as godot-rust disconnects its own callables |
+
+## `RF-027` A Signal's connection to a Ruby block is gone once the extension reloads
+
+| Attribute | Value |
+| --- | --- |
+| relates | `RF-026` |
+
+| Step | Statement |
+| --- | --- |
+| Given | in the editor, an object a Ruby block was connected to a signal of through a `Godot::Signal`'s `connect` |
+| When | the extension reloads |
+| Then | the signal lists no connection to the block |

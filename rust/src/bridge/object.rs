@@ -434,6 +434,12 @@ fn call_bind(
         let base = object.get_class().to_string();
         make_refusal_error(mrb, &error, bound.name(), &base, &args, Some(bound.arity()))
     })?;
+    #[cfg(feature = "editor")]
+    if bound.is_connect()
+        && let [signal, callable, ..] = args.as_slice()
+    {
+        super::connections::keep(object.instance_id(), signal.to(), callable);
+    }
     Ok(RubyCrossing(&answer).into_ruby(mrb, data))
 }
 

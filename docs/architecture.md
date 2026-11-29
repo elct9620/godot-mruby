@@ -177,6 +177,7 @@ every frame
   ▼
 Scene stage ends
   │  extension_reload::detach_scripts  on a reload, each object's script
+  │  bridge::disconnect_blocks         on a reload, Ruby blocks' connections
   │  saver::unregister
   │  loader::unregister
   │  language::unregister
@@ -192,7 +193,7 @@ Nothing opens the realm at startup: `lib.rs` only prepares how it opens. It open
 
 Teardown runs in reverse: Godot stops loading `.rb` files and forgets the language before the realm closes.
 
-Reloading the extension in the editor replaces the library, and nothing of the old one may stay with an object. Teardown first takes each script away, keeping its variables in the engine. The first frame after reads the sources again and gives each object its script back, as `.spec/behavior/reload.md` lays out.
+Reloading the extension in the editor replaces the library, and nothing of the old one may stay with an object. Teardown first takes each script away, keeping its variables in the engine, and disconnects the Ruby blocks connected to signals. The first frame after reads the sources again and gives each object its script back, as `.spec/behavior/reload.md` lays out.
 
 ### 2.3 Dependencies
 

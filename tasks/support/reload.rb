@@ -3,7 +3,8 @@
 module Godot
   # Reloads the extension in the editor of a copy of the integration-test
   # project, under a tool script's node and a placeholder, and reads what
-  # each holds and answers after. Part of Godot.verify!.
+  # each holds and answers after, and what is left of the blocks the node
+  # connected. Part of Godot.verify!.
   module Reload
     PROBE = File.join("integration", "reload", "probe")
     FRAMES = "60"
@@ -14,6 +15,8 @@ module Godot
     READY_LINE = "the ember is ready"
     WARMTH_LINE = "hearth warmth: 4"
     RELIST_LINE = "hearth lists glow: true"
+    CONNECT_LINE = "ember visibility connections: 0"
+    SIGNAL_CONNECT_LINE = "ember renamed connections: 0"
 
     module_function
 
@@ -22,13 +25,22 @@ module Godot
         output, = Godot.run_editor_frames(copy, FRAMES)
         raise "The editor did not reload the extension:\n#{output}" unless output.include?(RELOAD_LINE)
 
-        verify_kept!(output)
-        verify_answered!(output)
-        verify_told!(output)
-        verify_ready_once!(output)
+        verify_remade!(output)
         verify_placeholder_kept!(output)
         verify_placeholder_relisted!(output)
+        verify_disconnected!(output)
+        verify_signal_disconnected!(output)
       end
+    end
+
+    # What the tool script's node is after the reload: a new object holding
+    # its exported value, answering a call, told of the reload and made
+    # ready only before it.
+    def verify_remade!(output)
+      verify_kept!(output)
+      verify_answered!(output)
+      verify_told!(output)
+      verify_ready_once!(output)
     end
 
     # @behavior RF-020
@@ -71,6 +83,20 @@ module Godot
       return if output.include?(RELIST_LINE)
 
       raise "A placeholder did not list what its script exported anew after the extension reloaded:\n#{output}"
+    end
+
+    # @behavior RF-026
+    def verify_disconnected!(output)
+      return if output.include?(CONNECT_LINE)
+
+      raise "A signal kept its connection to a Ruby block across the extension's reload:\n#{output}"
+    end
+
+    # @behavior RF-027
+    def verify_signal_disconnected!(output)
+      return if output.include?(SIGNAL_CONNECT_LINE)
+
+      raise "A Signal kept its connection to a Ruby block across the extension's reload:\n#{output}"
     end
   end
 end

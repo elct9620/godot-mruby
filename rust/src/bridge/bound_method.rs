@@ -19,6 +19,10 @@ pub struct BoundMethod {
     bind: Bind,
     name: String,
     arity: Arity,
+    // Whether it is Object's `connect`, whose connections to Ruby blocks the
+    // editor keeps.
+    #[cfg(feature = "editor")]
+    is_connect: bool,
 }
 
 // Where a call finds the method's bind and the tag of the class declaring
@@ -96,11 +100,19 @@ impl BoundMethod {
             bind,
             name: method.to_owned(),
             arity,
+            #[cfg(feature = "editor")]
+            is_connect: declarer == "Object" && method == "connect",
         })
     }
 
     pub fn name(&self) -> &str {
         &self.name
+    }
+
+    /// Whether it is Object's `connect`.
+    #[cfg(feature = "editor")]
+    pub fn is_connect(&self) -> bool {
+        self.is_connect
     }
 
     pub fn arity(&self) -> Arity {

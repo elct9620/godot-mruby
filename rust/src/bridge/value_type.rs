@@ -520,6 +520,13 @@ fn call(mrb: &Mrb, held: &EngineValue, name: Symbol, args: RArray) -> Result<Val
             error,
         )
     });
+    #[cfg(feature = "editor")]
+    if held.kind() == VariantType::SIGNAL
+        && name == "connect"
+        && let Some(callable) = args.first()
+    {
+        super::connections::keep_signal(&receiver, callable);
+    }
     take_answer(mrb, outcome, held.kind(), &name, &args)
 }
 
