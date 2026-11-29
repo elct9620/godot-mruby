@@ -2,16 +2,13 @@ use std::ffi::c_void;
 use std::sync::{Mutex, PoisonError};
 
 use godot::classes::native::ScriptLanguageExtensionProfilingInfo;
-use godot::classes::{
-    Engine, IScriptLanguageExtension, Object, ResourceLoader, Script, ScriptLanguageExtension,
-};
+use godot::classes::{Engine, IScriptLanguageExtension, Object, Script, ScriptLanguageExtension};
 use godot::global::Error;
 use godot::meta::conv::RawPtr;
 use godot::prelude::*;
 
 use crate::announcement::{self, NameClashes, Omission};
-use crate::game::GameFiles;
-use crate::realm::{Files, Location};
+use crate::realm::Location;
 use crate::script::RubyScript;
 use crate::{log, warn};
 
@@ -344,15 +341,7 @@ impl IScriptLanguageExtension for RubyLanguage {
     // which scripts changed: every Ruby script Godot holds reads its file
     // again, as a GDScript does.
     fn reload_all_scripts(&mut self) {
-        let loader = ResourceLoader::singleton();
-        for path in GameFiles.paths() {
-            if let Some(script) = loader
-                .get_cached_ref(&path)
-                .and_then(|resource| resource.try_cast::<RubyScript>().ok())
-            {
-                RubyScript::reload_from_disk(script);
-            }
-        }
+        RubyScript::reload_all_from_disk();
     }
 
     // What the debugger asks of a running game when the editor saves

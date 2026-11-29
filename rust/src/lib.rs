@@ -61,6 +61,8 @@ unsafe impl ExtensionLibrary for GodotMruby {
     fn on_stage_init(stage: InitStage) {
         if stage == InitStage::Scene {
             settings::register();
+            #[cfg(feature = "editor")]
+            script::extension_reload::note_reload();
             language::register();
             loader::register();
             saver::register();
@@ -97,10 +99,14 @@ unsafe impl ExtensionLibrary for GodotMruby {
         });
         script::remake_instances(&reruns.remake_paths);
         script::run_placed(reruns.has_run);
+        #[cfg(feature = "editor")]
+        script::extension_reload::reattach_scripts();
     }
 
     fn on_stage_deinit(stage: InitStage) {
         if stage == InitStage::Scene {
+            #[cfg(feature = "editor")]
+            script::extension_reload::detach_scripts();
             saver::unregister();
             loader::unregister();
             language::unregister();

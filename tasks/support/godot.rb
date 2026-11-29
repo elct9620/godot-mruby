@@ -14,6 +14,7 @@ require_relative "export"
 require_relative "highlighting"
 require_relative "loader"
 require_relative "panel"
+require_relative "reload"
 require_relative "report"
 require_relative "runner"
 require_relative "runner/failures"
@@ -51,7 +52,7 @@ module Godot
   # The checks, each in the module named after the behaviour it claims.
   CHECKS = [
     Script, Declarations, Report, Runner, Runner::Failures, Runner::Results, Runner::Settings, Loader, Export,
-    Panel, Template, Announcement, Highlighting, Completion, Documentation, Debugger
+    Panel, Template, Announcement, Highlighting, Completion, Documentation, Debugger, Reload
   ].freeze
 
   module_function

@@ -57,6 +57,26 @@ pub struct RubyInstance {
 // class is made afresh gives each of its nodes a new instance.
 static OWNERS: LazyLock<Mutex<FxHashMap<InstanceId, Arc<str>>>> = LazyLock::new(Mutex::default);
 
+/// The objects holding an instance of a Ruby script.
+#[cfg(feature = "editor")]
+pub fn owners() -> Vec<InstanceId> {
+    OWNERS
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .keys()
+        .copied()
+        .collect()
+}
+
+/// Whether `owner` holds an instance of a Ruby script.
+#[cfg(feature = "editor")]
+pub fn has_instance(owner: InstanceId) -> bool {
+    OWNERS
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .contains_key(&owner)
+}
+
 /// The nodes holding an instance of the script at `path`.
 pub fn owners_by_path(path: &str) -> Vec<InstanceId> {
     OWNERS

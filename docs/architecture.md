@@ -154,6 +154,7 @@ the library loads
   ▼
 Scene stage begins
   │  settings::register     mruby/test/*, mruby/loader/*, their defaults
+  │  extension_reload::note_reload  in the editor, whether the extension reloads
   │  language::register     RubyLanguage for .rb
   │  loader::register       .rb loads as RubyScript
   │  saver::register        RubyScript saves as .rb
@@ -172,8 +173,10 @@ every frame
   │  realm::rerun_queued       files of scripts reloaded since
   │  script::remake_instances  nodes of classes made afresh
   │  script::run_placed        in the editor, files of its placeholders
+  │  extension_reload::reattach_scripts  after a reload, the detached objects
   ▼
 Scene stage ends
+  │  extension_reload::detach_scripts  on a reload, each object's script
   │  saver::unregister
   │  loader::unregister
   │  language::unregister
@@ -188,6 +191,8 @@ Everything registers at the Scene stage, the stage a script language has to be r
 Nothing opens the realm at startup: `lib.rs` only prepares how it opens. It opens at the first entry that needs Ruby, so a process that never runs a Ruby file never opens one.
 
 Teardown runs in reverse: Godot stops loading `.rb` files and forgets the language before the realm closes.
+
+Reloading the extension in the editor replaces the library, and nothing of the old one may stay with an object. Teardown first takes each script away, keeping its variables in the engine. The first frame after reads the sources again and gives each object its script back, as `.spec/behavior/reload.md` lays out.
 
 ### 2.3 Dependencies
 

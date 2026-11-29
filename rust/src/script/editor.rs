@@ -66,8 +66,12 @@ impl Exports {
     }
 }
 
-/// A placeholder Godot made of a script, which only Godot frees.
-struct Placeholder(sys::GDExtensionScriptInstancePtr);
+/// A placeholder Godot made of a script, which only Godot frees, and the
+/// object it was made for.
+struct Placeholder {
+    instance: sys::GDExtensionScriptInstancePtr,
+    owner: InstanceId,
+}
 
 // SAFETY: the pointer is only handed back to Godot, which keeps the
 // placeholder alive until it tells the script it erased it.
@@ -109,6 +113,27 @@ pub fn run_placed(run_again: bool) {
         }
     }
     tell_placed();
+}
+
+/// The objects holding a placeholder of a Ruby script.
+pub fn placeholder_owners() -> Vec<InstanceId> {
+    let placed = PLACEHOLDER_SCRIPTS
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .clone();
+    placed
+        .into_iter()
+        .filter_map(|id| Gd::<RubyScript>::try_from_instance_id(id).ok())
+        .flat_map(|script| {
+            let owners: Vec<_> = script
+                .bind()
+                .placeholders()
+                .iter()
+                .map(|kept| kept.owner)
+                .collect();
+            owners
+        })
+        .collect()
 }
 
 // Tells every script holding placeholders to tell them what its class
@@ -229,7 +254,10 @@ pub fn create_placeholder(script: &RubyScript, for_object: Gd<Object>) -> RawPtr
     if script.header.is_parsed() {
         script.exports().tell(placeholder);
     }
-    script.placeholders().push(Placeholder(placeholder));
+    script.placeholders().push(Placeholder {
+        instance: placeholder,
+        owner: for_object.instance_id(),
+    });
     script.place();
     // SAFETY: the pointer is the placeholder Godot just made.
     unsafe { RawPtr::new(placeholder.cast::<c_void>()) }
@@ -238,7 +266,7 @@ pub fn create_placeholder(script: &RubyScript, for_object: Gd<Object>) -> RawPtr
 pub fn erase_placeholder(script: &RubyScript, placeholder: RawPtr<*mut c_void>) {
     let erased = placeholder.ptr().cast();
     let mut placeholders = script.placeholders();
-    placeholders.retain(|kept| kept.0 != erased);
+    placeholders.retain(|kept| kept.instance != erased);
     if placeholders.is_empty() {
         let id = script.base().instance_id();
         PLACEHOLDER_SCRIPTS
@@ -268,7 +296,11 @@ pub fn update_exports(script: &mut RubyScript) {
     }
     *last_exports_digest = digest;
     drop(last_exports_digest);
-    let placeholders: Vec<_> = script.placeholders().iter().map(|kept| kept.0).collect();
+    let placeholders: Vec<_> = script
+        .placeholders()
+        .iter()
+        .map(|kept| kept.instance)
+        .collect();
     let _released = script.base_mut();
     for placeholder in placeholders {
         exported.tell(placeholder);

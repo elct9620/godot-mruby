@@ -7,10 +7,12 @@ A changed source naming another superclass makes its class afresh, as Zeitwerk l
 ### What it does not see
 
 - An object another object held from before its class was made afresh stays an object of the old class, as a stale reference does after Zeitwerk reloads.
+- The extension reloading in the editor ends the realm, so a node's new object keeps only what its exports held; what `_ready` set up is made again in `_notification`, as a godot-rust class is told.
 
 ## Includes
 
 - `godot/test/unit/reload/**/*_test.rb`
+- `tasks/support/reload.rb`
 
 ## `RF-001` A node script reports the engine class the file it extends now reaches
 
@@ -184,3 +186,64 @@ A changed source naming another superclass makes its class afresh, as Zeitwerk l
 | Given | a node left without its script by a superclass its own class does not reach, its object having held a value for an exported property |
 | When | the script's source extends a class the node's own class reaches again, the script is reloaded and a frame passes |
 | Then | the node has the script and answers the value it held, as GDScript keeps a refused node's reload state |
+
+## `RF-020` A node's object made after the extension reloads keeps its exported values
+
+| Attribute | Value |
+| --- | --- |
+| relates | `RF-015` |
+
+| Step | Statement |
+| --- | --- |
+| Given | in the editor, a node of a tool script whose object holds a value for an exported property |
+| When | the extension reloads and a frame passes |
+| Then | the node has the script and answers the value it held |
+
+## `RF-021` A node's object made after the extension reloads answers Godot's calls
+
+| Attribute | Value |
+| --- | --- |
+| relates | `RS-110` |
+
+| Step | Statement |
+| --- | --- |
+| Given | in the editor, a node of a tool script whose class defines a method |
+| When | the extension reloads, a frame passes, and Godot calls the method |
+| Then | it gets what the method answers in the new realm |
+
+## `RF-022` A node's object made after the extension reloads is told so
+
+| Step | Statement |
+| --- | --- |
+| Given | in the editor, a node of a tool script whose class defines `_notification` |
+| When | the extension reloads and a frame passes |
+| Then | `_notification` is given `NOTIFICATION_EXTENSION_RELOADED`'s number |
+
+## `RF-023` A node's object made after the extension reloads is not made ready again
+
+| Step | Statement |
+| --- | --- |
+| Given | in the editor, a node of a tool script whose class defines `_ready`, inside the tree |
+| When | the extension reloads and a frame passes |
+| Then | `_ready` has run only once, as a godot-rust class's has |
+
+## `RF-024` A node's placeholder keeps its values when the extension reloads
+
+| Step | Statement |
+| --- | --- |
+| Given | in the editor, a node of a script that is not a tool, its placeholder holding a value a scene wrote for an exported property |
+| When | the extension reloads and a frame passes |
+| Then | the node has the script and answers the value |
+
+## `RF-025` A node's placeholder follows its script's changed source after the extension reloads
+
+| Attribute | Value |
+| --- | --- |
+| relates | `RF-024` |
+
+| Step | Statement |
+| --- | --- |
+| Given | in the editor, a node of a script that is not a tool, given a placeholder before the extension reloaded |
+| Given | the script's source Godot holds, changed after the reload to export another property |
+| When | the script is reloaded and a frame passes |
+| Then | the placeholder lists the property |

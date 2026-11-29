@@ -1,0 +1,76 @@
+# frozen_string_literal: true
+
+module Godot
+  # Reloads the extension in the editor of a copy of the integration-test
+  # project, under a tool script's node and a placeholder, and reads what
+  # each holds and answers after. Part of Godot.verify!.
+  module Reload
+    PROBE = File.join("integration", "reload", "probe")
+    FRAMES = "60"
+    RELOAD_LINE = "extension reloaded: 0"
+    GLOW_LINE = "ember glow: 9"
+    ANSWER_LINE = "ember answers: kindled at 9"
+    TOLD_LINE = "the ember is told the extension reloaded"
+    READY_LINE = "the ember is ready"
+    WARMTH_LINE = "hearth warmth: 4"
+    RELIST_LINE = "hearth lists glow: true"
+
+    module_function
+
+    def verify!(project)
+      Godot.copy_probe_project(project, PROBE) do |copy|
+        output, = Godot.run_editor_frames(copy, FRAMES)
+        raise "The editor did not reload the extension:\n#{output}" unless output.include?(RELOAD_LINE)
+
+        verify_kept!(output)
+        verify_answered!(output)
+        verify_told!(output)
+        verify_ready_once!(output)
+        verify_placeholder_kept!(output)
+        verify_placeholder_relisted!(output)
+      end
+    end
+
+    # @behavior RF-020
+    def verify_kept!(output)
+      return if output.include?(GLOW_LINE)
+
+      raise "A tool script's node lost its exported value as the extension reloaded:\n#{output}"
+    end
+
+    # @behavior RF-021
+    def verify_answered!(output)
+      return if output.include?(ANSWER_LINE)
+
+      raise "A tool script's node did not answer a call after the extension reloaded:\n#{output}"
+    end
+
+    # @behavior RF-022
+    def verify_told!(output)
+      return if output.include?(TOLD_LINE)
+
+      raise "A tool script's object was not told the extension reloaded:\n#{output}"
+    end
+
+    # @behavior RF-023
+    def verify_ready_once!(output)
+      return if output.scan(READY_LINE).size == 1
+
+      raise "A tool script's object was not made ready exactly once across the extension's reload:\n#{output}"
+    end
+
+    # @behavior RF-024
+    def verify_placeholder_kept!(output)
+      return if output.include?(WARMTH_LINE)
+
+      raise "A placeholder lost the value written to it as the extension reloaded:\n#{output}"
+    end
+
+    # @behavior RF-025
+    def verify_placeholder_relisted!(output)
+      return if output.include?(RELIST_LINE)
+
+      raise "A placeholder did not list what its script exported anew after the extension reloaded:\n#{output}"
+    end
+  end
+end

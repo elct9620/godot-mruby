@@ -106,6 +106,7 @@ These are what a project meets today, each with what to do about it.
 | Ruby and the engine call into each other at most 24 deep | defer a call with `call_deferred` |
 | Completion infers no variable's type | write the name bare, or after `self.` or `Godot::` |
 | A file's top level runs in the editor | keep game work in methods |
+| A tool script keeps only its exports when the addon's library reloads | rebuild the rest in `_notification` on `NOTIFICATION_EXTENSION_RELOADED` |
 | A StringName arrives as a Symbol | compare `body.name == :Player` |
 | Node scripts sharing a class name are not listed | give each class its own name |
 | Waiting on a thread that runs Ruby can hang | hand work back with `call_deferred` |

@@ -26,6 +26,8 @@ use crate::{announcement, error};
 mod class_instance;
 #[cfg(feature = "editor")]
 mod editor;
+#[cfg(feature = "editor")]
+pub mod extension_reload;
 
 // Placeholders, template marks and help pages exist only in the editor, so a
 // library built without it keeps nothing for them and answers with nothing.
@@ -119,9 +121,7 @@ pub fn remake_instances(paths: &[String]) {
             let Ok(mut owner) = Gd::<Object>::try_from_instance_id(id) else {
                 continue;
             };
-            let variables = read_script_variables(&owner);
-            owner.set_script(None::<&Gd<Script>>);
-            owners.push((id, variables));
+            owners.push((id, detach(&mut owner)));
         }
         owners_by_script.push((script, owners));
     }
@@ -132,16 +132,35 @@ pub fn remake_instances(paths: &[String]) {
             let Ok(mut owner) = Gd::<Object>::try_from_instance_id(id) else {
                 continue;
             };
-            owner.set_script(&base_script);
-            if owner.get_script().is_none() {
+            if let Err(variables) = reattach(&mut owner, &base_script, variables) {
                 script.bind().refusals().push((id, variables));
-                continue;
-            }
-            for (name, value) in variables {
-                owner.set(&name, &value);
             }
         }
     }
+}
+
+// Takes `owner`'s script away, answering what its script variables held.
+fn detach(owner: &mut Gd<Object>) -> ScriptVariables {
+    let variables = read_script_variables(owner);
+    owner.set_script(None::<&Gd<Script>>);
+    variables
+}
+
+// Gives `owner` `script` again and writes `variables` back, or answers them
+// when the script refuses the object.
+fn reattach(
+    owner: &mut Gd<Object>,
+    script: &Gd<Script>,
+    variables: ScriptVariables,
+) -> Result<(), ScriptVariables> {
+    owner.set_script(script);
+    if owner.get_script().is_none() {
+        return Err(variables);
+    }
+    for (name, value) in variables {
+        owner.set(&name, &value);
+    }
+    Ok(())
 }
 
 // What `owner`'s script variables hold.
@@ -218,6 +237,19 @@ impl RubyScript {
                 script
             })
             .clone()
+    }
+
+    /// Reloads every Ruby script Godot holds from its file.
+    pub fn reload_all_from_disk() {
+        let loader = ResourceLoader::singleton();
+        for path in GameFiles.paths() {
+            if let Some(script) = loader
+                .get_cached_ref(&path)
+                .and_then(|resource| resource.try_cast::<RubyScript>().ok())
+            {
+                Self::reload_from_disk(script);
+            }
+        }
     }
 
     /// Takes the source its file holds now and reloads, as a GDScript reads
