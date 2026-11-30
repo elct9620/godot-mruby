@@ -19,6 +19,9 @@ struct Holder {
     thread: Option<ThreadId>,
     name: Option<Arc<str>>,
     depth: usize,
+    // The threads waiting for the lock, so a release wakes one only when one
+    // waits: waking none is still a system call on Linux.
+    waiters: usize,
 }
 
 /// How a thread waiting for the lock is told of: by the name it goes by,
@@ -41,6 +44,7 @@ impl<T> ReentrantLock<T> {
                 thread: None,
                 name: None,
                 depth: 0,
+                waiters: 0,
             }),
             release: Condvar::new(),
             value: UnsafeCell::new(value),
@@ -56,10 +60,14 @@ impl<T> ReentrantLock<T> {
     /// watch's patience; the report runs while the holder is free to let go.
     pub fn lock_watched(&self, watch: Option<&Watch<'_>>) -> ReentrantLockGuard<'_, T> {
         let current = thread::current().id();
-        let start = Instant::now();
         let mut patience = watch.map(|watch| watch.patience);
+        let mut waited_since = None;
         let mut holder = self.holder();
         while holder.thread.is_some_and(|thread| thread != current) {
+            let start = *waited_since.get_or_insert_with(|| {
+                holder.waiters += 1;
+                Instant::now()
+            });
             let Some(left) = patience.map(|patience| patience.saturating_sub(start.elapsed()))
             else {
                 holder = self
@@ -83,6 +91,9 @@ impl<T> ReentrantLock<T> {
                 .wait_timeout(holder, left)
                 .unwrap_or_else(PoisonError::into_inner)
                 .0;
+        }
+        if waited_since.is_some() {
+            holder.waiters -= 1;
         }
         if holder.depth == 0 {
             holder.name = watch.map(|watch| Arc::clone(watch.name));
@@ -140,7 +151,9 @@ impl<T> Drop for ReentrantLockGuard<'_, T> {
         if holder.depth == 0 {
             holder.thread = None;
             holder.name = None;
-            self.lock.release.notify_one();
+            if holder.waiters > 0 {
+                self.lock.release.notify_one();
+            }
         }
     }
 }
