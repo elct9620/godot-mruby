@@ -21,7 +21,8 @@ module Bench
     CALLBACK = "res://operations/callback.tscn"
     # The calls the scenes time, as they print them.
     CALLS = %w[loop ruby_call engine_call position_get position_set member_set singleton_call utility_call
-               vector_new color_new vector_add vector_x callback].freeze
+               vector_new color_new vector_add vector_x vector_length vector_dot
+               vector3_new vector3_add string_result string_argument signal_emit callback].freeze
     # The calls whose time holds no loop to take away: the loop itself, and
     # the callback, timed between frames.
     UNLOOPED = [LOOP, "callback"].freeze

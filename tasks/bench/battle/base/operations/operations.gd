@@ -1,14 +1,19 @@
 extends Node2D
 ## The GDScript twin of src/operations.rb, call for call.
 
+signal pinged
+
 const REPEATS := 100000
 
 
 func _ready() -> void:
 	var v := Vector2(1, 2)
 	var w := Vector2(3, 4)
+	var u := Vector3(1, 2, 3)
+	var t := Vector3(3, 4, 5)
 	var from := v.x
 	var to := w.x
+	pinged.connect(noop)
 	var start := Time.get_ticks_usec()
 	for i in REPEATS:
 		pass
@@ -57,6 +62,34 @@ func _ready() -> void:
 	for i in REPEATS:
 		var x := v.x
 	report("vector_x", start)
+	start = Time.get_ticks_usec()
+	for i in REPEATS:
+		var length := v.length()
+	report("vector_length", start)
+	start = Time.get_ticks_usec()
+	for i in REPEATS:
+		var dot := v.dot(w)
+	report("vector_dot", start)
+	start = Time.get_ticks_usec()
+	for i in REPEATS:
+		var vector := Vector3(1, 2, 3)
+	report("vector3_new", start)
+	start = Time.get_ticks_usec()
+	for i in REPEATS:
+		var sum := u + t
+	report("vector3_add", start)
+	start = Time.get_ticks_usec()
+	for i in REPEATS:
+		var name := get_class()
+	report("string_result", start)
+	start = Time.get_ticks_usec()
+	for i in REPEATS:
+		var is_node := is_class("Node2D")
+	report("string_argument", start)
+	start = Time.get_ticks_usec()
+	for i in REPEATS:
+		pinged.emit()
+	report("signal_emit", start)
 	get_tree().quit()
 
 
