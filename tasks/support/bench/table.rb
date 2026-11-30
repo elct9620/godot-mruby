@@ -18,6 +18,7 @@ module Bench
       [describe_setup(results), describe_baseline(baseline, results["cpu"]),
        (tabulate_growth(growth) unless growth.empty?),
        tabulate_battle(results, baseline),
+       tabulate_part("battle's worst frame of physics, ms", "battle_worst_frame", "%.2f", results, baseline),
        tabulate_part("battle under a debugger, ms a round", "battle_under_debugger", "%.1f", results, baseline),
        tabulate_calls("call, ns", "operations", results, baseline),
        tabulate_calls("call under a debugger, ns", "operations_under_debugger", results, baseline)]

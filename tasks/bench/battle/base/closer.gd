@@ -1,5 +1,5 @@
 extends Node
-## Closes each physics frame callback.gd times.
+## Closes each physics frame its timer times, as the last node to take one.
 
 var timer: Node
 

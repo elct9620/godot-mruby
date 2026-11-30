@@ -8,8 +8,8 @@ require_relative "project"
 
 module Bench
   # Plays the battle of the game in godot/src against its GDScript twin, in
-  # each style, and answers what a round
-  # costs each language and how many times GDScript's Ruby takes. The
+  # each style, and answers what a round and its longest frame of physics
+  # cost each language and how many times GDScript's Ruby takes. The
   # call-cost gate marks either style's ratio grown past main's; this only
   # reports. A pair whose two battles do not end alike fails, since a twin
   # that drifted from the game times something else.
@@ -27,7 +27,9 @@ module Bench
     # ends stops rather than holding the run.
     FRAME_LIMIT = "20000"
     # What the measure scene prints once the rounds are over.
-    OUTCOME = /^battle frames=(\d+) usec=(\d+) breached=(\w+)$/
+    OUTCOME = /^battle frames=(\d+) usec=(\d+) worst_frame_usec=(\d+) breached=(\w+)$/
+    # What a pair of plays times: a round, and its longest frame of physics.
+    PARTS = %w[round worst_frame].freeze
     # Godot's command-line debugger, which every run from the editor has in
     # its remote form: it holds no breakpoint, and a break nothing expected
     # quits rather than waiting for input.
@@ -36,15 +38,19 @@ module Bench
 
     module_function
 
-    # Each style's round in milliseconds for each language, and the ratio,
-    # each as the median of the pairs and their range, played as `run` says.
+    # Each part of each style, its round and its worst frame, in
+    # milliseconds for each language, and the ratio, each as the median of
+    # the pairs and their range, played as `run` says.
     def measure(source = Godot::PROJECT, run: PLAIN)
-      STYLES.to_h do |style|
+      plays = STYLES.to_h do |style|
         Dir.mktmpdir do |project|
           generate(project, style, source)
           Godot.run_editor(project)
-          [style, summarize_pairs(Array.new(PAIRS) { play_pair(project, run) })]
+          [style, Array.new(PAIRS) { play_pair(project, run) }]
         end
+      end
+      PARTS.to_h do |part|
+        [part, plays.transform_values { |pairs| summarize_pairs(pairs.map { |pair| pair.fetch(part) }) }]
       end
     end
 
@@ -56,26 +62,27 @@ module Bench
       FileUtils.cp_r(File.join(TEMPLATE, style, "."), project)
     end
 
-    # One round's milliseconds in each language, Ruby first, after checking
-    # the two battles ended alike.
+    # One round's milliseconds and the worst frame's in each language, Ruby
+    # first, after checking the two battles ended alike.
     def play_pair(project, run = PLAIN)
-      ruby, gdscript = SCENES.values.map { |scene| play(project, scene, run) }
-      unless ruby.except(:usec) == gdscript.except(:usec)
-        raise "The battles ended apart: Ruby #{ruby}, GDScript #{gdscript}"
-      end
+      outcomes = SCENES.values.map { |scene| play(project, scene, run) }
+      ruby, gdscript = outcomes.map { |outcome| outcome.except(:usec, :worst_frame_usec) }
+      raise "The battles ended apart: Ruby #{ruby}, GDScript #{gdscript}" unless ruby == gdscript
 
-      [ruby, gdscript].map { |outcome| outcome[:usec] / 1000.0 / ROUNDS }
+      { "round" => outcomes.map { |outcome| outcome[:usec] / 1000.0 / ROUNDS },
+        "worst_frame" => outcomes.map { |outcome| outcome[:worst_frame_usec] / 1000.0 } }
     end
 
-    # The frames, microseconds and outcome of ROUNDS rounds of `scene`.
+    # The frames, microseconds, worst frame's microseconds and outcome of
+    # ROUNDS rounds of `scene`.
     def play(project, scene, run = PLAIN)
       output, = Godot.run_scene(project, "res://meter.tscn", *run[:arguments], "--fixed-fps", "60",
                                 "--quit-after", FRAME_LIMIT, "--", scene, WAVE.to_s, ROUNDS.to_s, **run[:options])
       outcome = output.match(OUTCOME)
       raise "The battle #{scene} did not finish:\n#{output}" unless outcome
 
-      frames, usec, breached = outcome.captures
-      { frames: Integer(frames), usec: Integer(usec), breached: breached }
+      frames, usec, worst_frame_usec, breached = outcome.captures
+      { frames: Integer(frames), usec: Integer(usec), worst_frame_usec: Integer(worst_frame_usec), breached: breached }
     end
 
     def summarize_pairs(pairs)

@@ -39,12 +39,15 @@ module Bench
   end
 
   # Every part's measures: the library's build, growth at `sizes`, the
-  # battle and the calls, each alone and under a debugger.
+  # battle's round and worst frame, and the round and the calls under a
+  # debugger too.
   def measure_all(sizes)
-    { "library" => describe_library, "cpu" => describe_cpu, "growth" => measure(sizes), "battle" => Battle.measure,
-      "battle_under_debugger" => Battle.measure(run: Battle::UNDER_DEBUGGER),
-      "operations" => Operations.measure,
-      "operations_under_debugger" => Operations.measure(run: Battle::UNDER_DEBUGGER) }
+    setup = { "library" => describe_library, "cpu" => describe_cpu, "growth" => measure(sizes) }
+    battle = Battle.measure
+    setup.merge("battle" => battle["round"], "battle_worst_frame" => battle["worst_frame"],
+                "battle_under_debugger" => Battle.measure(run: Battle::UNDER_DEBUGGER)["round"],
+                "operations" => Operations.measure,
+                "operations_under_debugger" => Operations.measure(run: Battle::UNDER_DEBUGGER))
   end
 
   # The results an earlier bench wrote at `path`, when they were measured with
