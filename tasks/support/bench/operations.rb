@@ -11,6 +11,7 @@ module Bench
   # ratio, so a change to one kind shows in its own row. Each time includes
   # its loop, whose own time is a row too.
   module Operations
+    LOOP = "loop"
     LANGUAGES = %i[ruby gdscript].freeze
     SCENES = {
       ruby: "res://operations/operations_ruby.tscn",
@@ -21,6 +22,9 @@ module Bench
     # The calls the scenes time, as they print them.
     CALLS = %w[loop ruby_call engine_call position_get position_set member_set singleton_call utility_call
                vector_new color_new vector_add vector_x callback].freeze
+    # The calls whose time holds no loop to take away: the loop itself, and
+    # the callback, timed between frames.
+    UNLOOPED = [LOOP, "callback"].freeze
     TIMING = /^op (\w+) ([\d.]+)$/
     # Frames past which a scene that never quits is stopped: the op scenes
     # time everything as they become ready, the callback scene in 100 frames.

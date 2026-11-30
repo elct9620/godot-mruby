@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+require_relative "operations"
+
 module Bench
   # Writes the bench's results as Markdown, a table for each part. Where main's
   # last results were measured with the same build in the same Godot, the
@@ -17,15 +19,44 @@ module Bench
        (tabulate_growth(growth) unless growth.empty?),
        tabulate_battle(results, baseline),
        tabulate_part("battle under a debugger, ms a round", "battle_under_debugger", "%.1f", results, baseline),
-       tabulate_part("call, ns", "operations", "%.0f", results, baseline),
-       tabulate_part("call under a debugger, ns", "operations_under_debugger", "%.0f", results, baseline)]
+       tabulate_calls("call, ns", "operations", results, baseline),
+       tabulate_calls("call under a debugger, ns", "operations_under_debugger", results, baseline)]
         .compact.join("\n\n")
     end
 
     # The part of `results` under `key` as its table, beside `baseline`'s
     # when it holds the part.
     def tabulate_part(heading, key, unit, results, baseline)
-      tabulate_spreads(heading, results[key], unit, baseline&.fetch(key, nil))
+      tabulate_spreads(heading, results[key], unit, compare_with(baseline&.fetch(key, nil)))
+    end
+
+    # The calls of `results` under `key` as their table, beside `baseline`'s
+    # when it holds them, with each call's nanoseconds net of its loop.
+    def tabulate_calls(heading, key, results, baseline)
+      calls = results[key]
+      tabulate_spreads(heading, calls, "%.0f",
+                       subtract_loop(calls[Operations::LOOP]).merge(compare_with(baseline&.fetch(key, nil))))
+    end
+
+    # A column for each language of its median nanoseconds less its loop's,
+    # a dash for a call timed with no loop.
+    def subtract_loop(loop)
+      { "Ruby" => "ruby", "GDScript" => "gdscript" }.to_h do |heading, language|
+        net = lambda do |name, measures|
+          next "–" if Operations::UNLOOPED.include?(name)
+
+          format("%.0f", measures[language]["median"] - loop[language]["median"])
+        end
+        ["#{heading} net", net]
+      end
+    end
+
+    # The column of main's ratio and the change from it, when `baseline`
+    # holds the part, and none otherwise.
+    def compare_with(baseline)
+      return {} unless baseline
+
+      { "main (change)" => ->(name, measures) { compare_ratio(measures["ratio"], baseline.dig(name, "ratio")) } }
     end
 
     # The build, the Godot and the CPU the results were measured with.
@@ -61,7 +92,7 @@ module Bench
     # few percent on one CPU where a single call's does not.
     def tabulate_battle(results, baseline)
       styles = results["battle"]
-      [tabulate_spreads("battle, ms a round", styles, "%.1f", baseline&.fetch("battle", nil)), "",
+      [tabulate_spreads("battle, ms a round", styles, "%.1f", compare_with(baseline&.fetch("battle", nil))), "",
        judge_battle(styles, select_comparable(baseline, results["cpu"])&.fetch("battle", nil))].join("\n")
     end
 
@@ -88,15 +119,15 @@ module Bench
     end
 
     # Rows of each language's measure and the ratio, each the median with the
-    # range of the pairs, and main's ratio where `baseline` holds the row.
-    def tabulate_spreads(heading, rows, unit, baseline)
-      header = "| #{heading} | Ruby | GDScript | Ruby ÷ GDScript |#{" main (change) |" if baseline}"
+    # range of the pairs, then a cell of each of `columns`, which maps a
+    # heading to what writes its cell from a row's name and measures.
+    def tabulate_spreads(heading, rows, unit, columns = {})
+      header = ["| #{heading} | Ruby | GDScript | Ruby ÷ GDScript |", *columns.keys.map { |name| " #{name} |" }].join
       lines = rows.map do |name, measures|
-        cells = format_measures(measures, unit)
-        cells << compare_ratio(measures["ratio"], baseline.dig(name, "ratio")) if baseline
+        cells = format_measures(measures, unit) + columns.values.map { |cell| cell.call(name, measures) }
         "| #{name} | #{cells.join(" | ")} |"
       end
-      [header, "|---|---|---|---|#{"---|" if baseline}", *lines].join("\n")
+      [header, "|---|---|---|---|#{"---|" * columns.size}", *lines].join("\n")
     end
 
     def format_measures(measures, unit)
