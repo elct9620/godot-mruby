@@ -29,12 +29,12 @@ module Bench
 
   # Measures the sizes `BENCH_SIZES` lists in `env`, none when it lists none,
   # the battle and the calls, prints their tables beside the results
-  # `BENCH_BASELINE` names, and writes the measures as JSON where
-  # `BENCH_JSON` names a file.
+  # `BENCH_BASELINE` names, a file or a directory of them, and writes the
+  # measures as JSON where `BENCH_JSON` names a file.
   def report!(env)
     sizes = env.fetch("BENCH_SIZES", SIZES.join(",")).split(",").map { |size| Integer(size) }
     results = measure_all(sizes)
-    puts Table.tabulate(results, read_baseline(env["BENCH_BASELINE"], results["library"]))
+    puts Table.tabulate(results, read_baseline(env["BENCH_BASELINE"], results["library"], results["cpu"]))
     File.write(env.fetch("BENCH_JSON"), JSON.pretty_generate(results)) if env.key?("BENCH_JSON")
   end
 
@@ -50,14 +50,25 @@ module Bench
                 "operations_under_debugger" => Operations.measure(run: Battle::UNDER_DEBUGGER))
   end
 
-  # The results an earlier bench wrote at `path`, when they were measured with
-  # `library`'s build in its Godot; a ratio from another build compares
-  # nothing.
-  def read_baseline(path, library)
-    return unless path && File.exist?(path)
+  # The results earlier benches wrote at `path`, a file or a directory whose
+  # subdirectories each hold one and sort newest first: of those measured
+  # with `library`'s build in its Godot, the newest on `cpu`, or else the
+  # newest. A ratio from another build compares nothing, and one from
+  # another CPU compares less.
+  def read_baseline(path, library, cpu)
+    return unless path
 
-    baseline = JSON.parse(File.read(path))
-    baseline if baseline["library"] == library
+    benches = list_benches(path).map { |file| JSON.parse(File.read(file)) }
+    benches.select! { |bench| bench["library"] == library }
+    benches.find { |bench| bench["cpu"] == cpu } || benches.first
+  end
+
+  # The bench files at `path`: itself, or those its subdirectories hold, in
+  # their order, and none when nothing is there.
+  def list_benches(path)
+    return Dir[File.join(path, "*", "bench.json")] if File.directory?(path)
+
+    File.exist?(path) ? [path] : []
   end
 
   # The measures of each size, keyed by its number of library files, in

@@ -200,9 +200,9 @@ jobs:
           path: ${{ runner.temp }}/test-report
           if-no-files-found: ignore
 
-  # Reports what a game's Ruby costs on one platform, beside the bench of
-  # main's last run, so the numbers compare between runs; it judges nothing,
-  # so nothing waits on it.
+  # Reports what a game's Ruby costs on one platform, beside a bench of
+  # main's recent runs, so the numbers compare between runs; it judges
+  # nothing, so nothing waits on it.
   bench:
     name: Bench
     timeout-minutes: 15
@@ -225,24 +225,26 @@ jobs:
         with:
           name: bin-linux-x86_64
           path: godot/addons/godot_mruby/bin
-      # The bench main's last successful CI run kept; a run before any kept
-      # one, or long enough ago that it expired, leaves none to compare. The
-      # list is filtered here rather than by `status=success`, which GitHub
-      # at times answers with an older run.
-      - name: Fetch main's bench
+      # The benches main's last ten successful CI runs kept, newest first,
+      # so the bench finds one from the CPU this runner drew; a run that kept
+      # none, or so long ago that it expired, is skipped. The list is
+      # filtered here rather than by `status=success`, which GitHub at times
+      # answers with an older run.
+      - name: Fetch main's benches
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          run_id=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?branch=main&event=push&per_page=30" \
-            --jq '[.workflow_runs[] | select(.conclusion == "success")][0].id // empty') || true
-          if [ -z "$run_id" ]; then
-            echo "main has no successful run to compare"
-          else
-            gh run download "$run_id" --repo "$GITHUB_REPOSITORY" --name bench --dir "$RUNNER_TEMP/main" \
-              || echo "main's last run kept no bench"
-          fi
+          run_ids=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?branch=main&event=push&per_page=30" \
+            --jq '[.workflow_runs[] | select(.conclusion == "success")][0:10][].id') || true
+          index=0
+          for run_id in $run_ids; do
+            gh run download "$run_id" --repo "$GITHUB_REPOSITORY" --name bench \
+              --dir "$RUNNER_TEMP/main/$(printf %02d "$index")" || echo "main's run $run_id kept no bench"
+            index=$((index + 1))
+          done
+          [ -n "$run_ids" ] || echo "main has no successful run to compare"
       - env:
-          BENCH_BASELINE: ${{ runner.temp }}/main/bench.json
+          BENCH_BASELINE: ${{ runner.temp }}/main
           BENCH_JSON: ${{ runner.temp }}/bench.json
         run: |
           {

@@ -4,7 +4,7 @@ require_relative "operations"
 
 module Bench
   # Writes the bench's results as Markdown, a table for each part. Where main's
-  # last results were measured with the same build in the same Godot, the
+  # results were measured with the same build in the same Godot, the
   # battle's and the calls' ratios are shown beside theirs: a ratio holds
   # across machines, as the milliseconds of two runners do not.
   module Table
@@ -70,7 +70,7 @@ module Bench
     # ran on another, since the ratios move with the CPU too.
     def describe_baseline(baseline, cpu)
       return "No bench from main with this build to compare." unless baseline
-      return "Ratios are compared with main's last bench." if baseline["cpu"] == cpu
+      return "Ratios are compared with main's last bench from this CPU." if baseline["cpu"] == cpu
 
       ran_on = baseline.key?("cpu") ? "ran on #{baseline["cpu"]}" : "named no CPU"
       "Ratios are compared with main's last bench, which #{ran_on}, so they may differ by the CPU too."
